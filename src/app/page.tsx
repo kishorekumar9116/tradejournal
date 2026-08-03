@@ -1,65 +1,79 @@
-import Image from "next/image";
+import { prisma } from "@/lib/prisma";
+import { DashboardCharts } from "@/components/ui/DashboardCharts";
+import { ArrowUpRight, ArrowDownRight, Activity, Target, Zap, DollarSign } from "lucide-react";
+import Link from "next/link";
 
-export default function Home() {
+export default async function DashboardPage() {
+  const trades = await prisma.trade.findMany();
+  
+  const totalTrades = trades.length;
+  const wins = trades.filter(t => t.status === "Win").length;
+  const losses = trades.filter(t => t.status === "Loss").length;
+  const winRate = totalTrades ? Math.round((wins / totalTrades) * 100) : 0;
+  
+  // Actual profit calculation
+  const profit = trades.reduce((sum, t) => sum + (t.profit || 0), 0);
+  
+  // Calculate Profit Factor (Gross Profit / Gross Loss)
+  const grossProfit = trades.filter(t => (t.profit || 0) > 0).reduce((sum, t) => sum + (t.profit || 0), 0);
+  const grossLoss = Math.abs(trades.filter(t => (t.profit || 0) < 0).reduce((sum, t) => sum + (t.profit || 0), 0));
+  const profitFactor = grossLoss > 0 ? (grossProfit / grossLoss).toFixed(2) : (grossProfit > 0 ? "∞" : "0.00");
+
+  // Calculate Average RR
+  const totalRR = trades.reduce((sum, t) => sum + (t.rr || 0), 0);
+  const averageRR = totalTrades > 0 ? (totalRR / totalTrades).toFixed(2) : "0.00";
+
+  const kpis = [
+    { label: "Total Profit", value: profit >= 0 ? `+$${profit.toFixed(2)}` : `-$${Math.abs(profit).toFixed(2)}`, icon: DollarSign, color: profit >= 0 ? "text-trade-green" : "text-trade-red", trend: totalTrades ? "+0%" : "0%", isPositive: profit >= 0 },
+    { label: "Win Rate", value: `${winRate}%`, icon: Target, color: "text-primary", trend: totalTrades ? "+0%" : "0%", isPositive: winRate >= 50 },
+    { label: "Profit Factor", value: profitFactor, icon: Activity, color: "text-trade-purple", trend: "0.0", isPositive: Number(profitFactor) >= 1 || profitFactor === "∞" },
+    { label: "Average RR", value: `${averageRR}R`, icon: Zap, color: "text-trade-orange", trend: "0.0", isPositive: Number(averageRR) >= 1 },
+  ];
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="max-w-7xl mx-auto">
+      <div className="mb-8 flex justify-between items-end">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">Overview</h1>
+          <p className="text-muted-foreground mt-1">Your trading performance at a glance.</p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+        
+        {totalTrades === 0 && (
+          <Link 
+            href="/trades/new" 
+            className="text-sm font-medium bg-primary text-primary-foreground px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors"
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+            Log First Trade
+          </Link>
+        )}
+      </div>
+
+      {/* KPI Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        {kpis.map((kpi, idx) => (
+          <div key={idx} className="bg-card border border-border rounded-2xl p-6 relative overflow-hidden group hover:border-primary/30 transition-colors">
+            <div className={`absolute top-0 right-0 w-24 h-24 bg-gradient-to-bl from-${kpi.color.replace('text-', '')}/10 to-transparent rounded-bl-full`} />
+            
+            <div className="flex justify-between items-start mb-4 relative z-10">
+              <div className={`p-2.5 rounded-xl bg-secondary/50 ${kpi.color}`}>
+                <kpi.icon className="w-5 h-5" />
+              </div>
+              <div className={`flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-full ${kpi.isPositive ? 'text-trade-green bg-trade-green/10' : 'text-trade-red bg-trade-red/10'}`}>
+                {kpi.isPositive ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
+                {kpi.trend}
+              </div>
+            </div>
+            
+            <div className="relative z-10">
+              <h3 className="text-3xl font-bold tracking-tight">{kpi.value}</h3>
+              <p className="text-sm text-muted-foreground mt-1 font-medium">{kpi.label}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Charts Section */}
+      <DashboardCharts trades={trades} />
     </div>
   );
 }
