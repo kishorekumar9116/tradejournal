@@ -3,6 +3,8 @@ import { TradeCard } from "@/components/ui/TradeCard";
 import { Filter, Search, Plus } from "lucide-react";
 import Link from "next/link";
 
+export const dynamic = "force-dynamic";
+
 export default async function TradesPage() {
   const trades = await prisma.trade.findMany({
     orderBy: {

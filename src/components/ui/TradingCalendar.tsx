@@ -19,10 +19,22 @@ export function TradingCalendar({ trades }: { trades: Trade[] }) {
   const nextMonth = () => setCurrentDate(addMonths(currentDate, 1));
   const prevMonth = () => setCurrentDate(subMonths(currentDate, 1));
 
+  const todaysTrades = trades.filter(t => isSameDay(new Date(t.date), new Date()));
+  const todaysProfit = todaysTrades.reduce((sum, t) => sum + (t.profit || 0), 0);
+
   return (
     <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="text-xl font-bold tracking-tight">{format(currentDate, "MMMM yyyy")}</h2>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+        <div className="flex items-center gap-4">
+          <h2 className="text-xl font-bold tracking-tight">{format(currentDate, "MMMM yyyy")}</h2>
+          <div className={`px-3 py-1 rounded-full text-xs font-bold ${
+            todaysProfit > 0 ? "bg-trade-green/10 text-trade-green border border-trade-green/20" : 
+            todaysProfit < 0 ? "bg-trade-red/10 text-trade-red border border-trade-red/20" : 
+            "bg-secondary text-muted-foreground border border-border"
+          }`}>
+            Today: {todaysProfit >= 0 ? `+$${todaysProfit.toFixed(2)}` : `-$${Math.abs(todaysProfit).toFixed(2)}`}
+          </div>
+        </div>
         <div className="flex gap-2">
           <button onClick={prevMonth} className="p-2 rounded-lg bg-secondary/50 hover:bg-secondary transition-colors">
             <ChevronLeft className="w-5 h-5" />

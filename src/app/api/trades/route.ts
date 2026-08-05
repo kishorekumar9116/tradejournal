@@ -7,45 +7,74 @@ export async function POST(req: Request) {
 
     // Map strings back to numbers where appropriate if needed,
     // though the client should send the correct types.
-    const trade = await prisma.trade.create({
-      data: {
-        date: new Date(data.date),
-        session: data.session,
-        market: data.market,
-        pair: data.pair,
-        tradeType: data.tradeType,
-        broker: data.broker,
-        accountType: data.accountType,
+        const entryPrice = parseFloat(data.entryPrice);
+        const stopLoss = parseFloat(data.stopLoss);
+        const takeProfit = parseFloat(data.takeProfit);
+        const exitPrice = data.exitPrice ? parseFloat(data.exitPrice) : null;
+        const positionSize = data.positionSize ? parseFloat(data.positionSize) : null;
         
-        entryPrice: parseFloat(data.entryPrice),
-        stopLoss: parseFloat(data.stopLoss),
-        takeProfit: parseFloat(data.takeProfit),
-        exitPrice: data.exitPrice ? parseFloat(data.exitPrice) : null,
-        lotSize: data.lotSize ? parseFloat(data.lotSize) : null,
-        positionSize: data.positionSize ? parseFloat(data.positionSize) : null,
-        leverage: data.leverage ? parseFloat(data.leverage) : null,
-        riskPercent: data.riskPercent ? parseFloat(data.riskPercent) : null,
-        accountBalance: data.accountBalance ? parseFloat(data.accountBalance) : null,
-        tradeDuration: data.tradeDuration ? parseInt(data.tradeDuration) : null,
+        let profit = data.profit ? parseFloat(data.profit) : null;
+        let actualRr = data.actualRr ? parseFloat(data.actualRr) : null;
 
-        status: data.status || "Pending",
-        
-        strategy: data.strategy,
-        confirmations: JSON.stringify(data.confirmations || []),
-        
-        fundamentalNotes: data.fundamentalNotes,
-        fundamentalBias: data.fundamentalBias,
-        timeframeBias: JSON.stringify(data.timeframeBias || {}),
-        marketCondition: data.marketCondition,
-        technicalNotes: data.technicalNotes,
-        
-        setupNotes: data.setupNotes,
-        confidence: data.confidence ? parseInt(data.confidence) : null,
-        
-        expectedRr: data.expectedRr ? parseFloat(data.expectedRr) : null,
-        actualRr: data.actualRr ? parseFloat(data.actualRr) : null,
-        maxDrawdown: data.maxDrawdown ? parseFloat(data.maxDrawdown) : null,
-        followedPlan: data.followedPlan !== false,
+        // Auto-calculate profit if missing
+        if (profit === null && positionSize !== null && data.status !== 'Pending') {
+          const exit = exitPrice ?? (data.status === 'Win' ? takeProfit : data.status === 'Loss' ? stopLoss : entryPrice);
+          if (data.tradeType === 'Buy') {
+            profit = (exit - entryPrice) * positionSize;
+          } else {
+            profit = (entryPrice - exit) * positionSize;
+          }
+        }
+
+        // Auto-calculate RR if missing
+        if (actualRr === null && stopLoss !== entryPrice && data.status !== 'Pending') {
+          const exit = exitPrice ?? (data.status === 'Win' ? takeProfit : data.status === 'Loss' ? stopLoss : entryPrice);
+          const risk = Math.abs(entryPrice - stopLoss);
+          const reward = data.tradeType === 'Buy' ? (exit - entryPrice) : (entryPrice - exit);
+          actualRr = reward / risk;
+        }
+
+        const trade = await prisma.trade.create({
+          data: {
+            date: new Date(data.date),
+            session: data.session,
+            market: data.market,
+            pair: data.pair,
+            tradeType: data.tradeType,
+            broker: data.broker,
+            accountType: data.accountType,
+            
+            entryPrice,
+            stopLoss,
+            takeProfit,
+            exitPrice,
+            lotSize: data.lotSize ? parseFloat(data.lotSize) : null,
+            positionSize,
+            leverage: data.leverage ? parseFloat(data.leverage) : null,
+            riskPercent: data.riskPercent ? parseFloat(data.riskPercent) : null,
+            accountBalance: data.accountBalance ? parseFloat(data.accountBalance) : null,
+            tradeDuration: data.tradeDuration ? parseInt(data.tradeDuration) : null,
+            
+            profit,
+
+            status: data.status || "Pending",
+            
+            strategy: data.strategy,
+            confirmations: JSON.stringify(data.confirmations || []),
+            
+            fundamentalNotes: data.fundamentalNotes,
+            fundamentalBias: data.fundamentalBias,
+            timeframeBias: JSON.stringify(data.timeframeBias || {}),
+            marketCondition: data.marketCondition,
+            technicalNotes: data.technicalNotes,
+            
+            setupNotes: data.setupNotes,
+            confidence: data.confidence ? parseInt(data.confidence) : null,
+            
+            expectedRr: data.expectedRr ? parseFloat(data.expectedRr) : null,
+            actualRr,
+            maxDrawdown: data.maxDrawdown ? parseFloat(data.maxDrawdown) : null,
+            followedPlan: data.followedPlan !== false,
         
         managementNotes: data.managementNotes,
         

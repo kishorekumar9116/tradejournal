@@ -13,7 +13,7 @@ export default function MoreOptionsPage() {
     <div className="max-w-3xl mx-auto pb-12">
       <div className="mb-8">
         <h1 className="text-3xl font-bold tracking-tight">More Options</h1>
-        <p className="text-muted-foreground mt-1">Manage your TradeSphere account and settings.</p>
+        <p className="text-muted-foreground mt-1">Manage your MyJournal account and settings.</p>
       </div>
 
       <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
@@ -23,7 +23,7 @@ export default function MoreOptionsPage() {
           </div>
           <div>
             <h2 className="text-xl font-bold">Pro Trader</h2>
-            <p className="text-muted-foreground text-sm">trader@tradesphere.app</p>
+            <p className="text-muted-foreground text-sm">trader@myjournal.app</p>
           </div>
         </div>
 

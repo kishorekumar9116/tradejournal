@@ -86,3 +86,14 @@ model Trade {
   // Trade Rating
   rating           Int?    // 1-5
 }
+
+model Goal {
+  id              String   @id @default(uuid())
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  targetProfit    Float
+  days            Int
+  startDate       DateTime
+  isActive        Boolean  @default(true)
+}

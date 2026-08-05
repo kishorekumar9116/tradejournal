@@ -11,80 +11,138 @@ export function TradingBackground() {
   }, []);
 
   return (
-    <div className="fixed inset-0 z-[-1] overflow-hidden pointer-events-none bg-background">
-      
-      {/* Subtle Luxury Gradient Mesh */}
-      <motion.div 
-        animate={{ 
-          background: [
-            "radial-gradient(circle at 0% 0%, rgba(212,175,55,0.03) 0%, transparent 50%)",
-            "radial-gradient(circle at 100% 100%, rgba(212,175,55,0.05) 0%, transparent 50%)",
-            "radial-gradient(circle at 0% 100%, rgba(212,175,55,0.04) 0%, transparent 50%)",
-            "radial-gradient(circle at 100% 0%, rgba(212,175,55,0.02) 0%, transparent 50%)",
-            "radial-gradient(circle at 0% 0%, rgba(212,175,55,0.03) 0%, transparent 50%)"
-          ]
-        }}
-        transition={{ duration: 30, repeat: Infinity, ease: "linear" }}
-        className="absolute inset-0"
-      />
-
-      {/* Elegant Moving Light Beams */}
-      <motion.div 
-        animate={{ 
-          transform: ["rotate(-45deg) translateX(-100%)", "rotate(-45deg) translateX(200%)"]
-        }}
-        transition={{ duration: 15, repeat: Infinity, ease: "easeInOut", delay: 5 }}
-        className="absolute top-0 left-0 w-[200%] h-32 bg-gradient-to-b from-transparent via-primary/5 to-transparent blur-3xl opacity-30"
-      />
-
-      {/* Abstract Glowing Curve (Elegant) */}
-      <svg className="absolute w-full h-full opacity-[0.08]" preserveAspectRatio="none" viewBox="0 0 1440 320">
-        <motion.path 
-          animate={{ d: [
-            "M0,250 C400,100 800,400 1440,200 L1440,320 L0,320 Z",
-            "M0,150 C400,300 800,100 1440,250 L1440,320 L0,320 Z",
-            "M0,250 C400,100 800,400 1440,200 L1440,320 L0,320 Z"
-          ]}}
-          transition={{ duration: 25, repeat: Infinity, ease: "easeInOut" }}
-          fill="url(#gold-glow)"
-        />
-        <defs>
-          <linearGradient id="gold-glow" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#d4af37" stopOpacity="0.8" />
-            <stop offset="100%" stopColor="#d4af37" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-      </svg>
-      
-      {/* Floating Gold Dust (Luxurious, Very Slow) */}
-      {mounted && [...Array(15)].map((_, i) => (
+    <div className="fixed inset-0 z-[-1] overflow-hidden pointer-events-none bg-background transition-colors duration-500">
+      {/* Floating Kinetic Gold Embers */}
+      {mounted && [...Array(20)].map((_, i) => (
         <motion.div
           key={i}
           animate={{ 
             y: ["110vh", "-10vh"],
-            x: [Math.random() * 40 - 20, Math.random() * -40 + 20],
-            opacity: [0, 0.4, 0]
+            x: [Math.random() * 60 - 30, Math.random() * -60 + 30],
+            opacity: [0, 0.6, 0],
+            scale: [1, Math.random() * 1.5 + 0.5, 1]
           }}
           transition={{ 
-            duration: 20 + Math.random() * 30, 
+            duration: 15 + Math.random() * 25, 
             repeat: Infinity, 
             ease: "linear",
-            delay: -(Math.random() * 40)
+            delay: -(Math.random() * 30)
           }}
-          className="absolute w-1 h-1 bg-primary rounded-full blur-[1px] shadow-[0_0_8px_rgba(212,175,55,1)]"
+          className="absolute w-1 h-1 bg-primary rounded-full blur-[1px] shadow-[0_0_12px_rgba(212,175,55,0.8)]"
           style={{ 
             left: `${Math.random() * 100}%`,
-            width: `${Math.random() * 3 + 1}px`,
-            height: `${Math.random() * 3 + 1}px`
+            width: `${Math.random() * 4 + 1}px`,
+            height: `${Math.random() * 4 + 1}px`
           }}
         />
       ))}
+      
 
-      {/* Static Premium Grid Overlay (Very Faint) */}
+
+      {/* Kinetic Antique Gold Gradient Mesh */}
+      <motion.div 
+        animate={{ 
+          background: [
+            "radial-gradient(circle at 0% 0%, rgba(212,175,55,0.04) 0%, transparent 40%)",
+            "radial-gradient(circle at 100% 100%, rgba(184,134,11,0.06) 0%, transparent 50%)",
+            "radial-gradient(circle at 0% 100%, rgba(212,175,55,0.03) 0%, transparent 40%)",
+            "radial-gradient(circle at 100% 0%, rgba(184,134,11,0.05) 0%, transparent 50%)",
+            "radial-gradient(circle at 0% 0%, rgba(212,175,55,0.04) 0%, transparent 40%)"
+          ]
+        }}
+        transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
+        className="absolute inset-0"
+      />
+
+      {/* Antique Clockwork / Gear 1 */}
+      <motion.div
+        animate={{ rotate: 360 }}
+        transition={{ duration: 120, repeat: Infinity, ease: "linear" }}
+        className="absolute -top-64 -right-64 opacity-[0.03]"
+      >
+        <svg width="800" height="800" viewBox="0 0 100 100" fill="none" stroke="#D4AF37" strokeWidth="1">
+          <circle cx="50" cy="50" r="40" />
+          <circle cx="50" cy="50" r="35" strokeDasharray="2 4" />
+          <circle cx="50" cy="50" r="10" />
+          {[...Array(12)].map((_, i) => (
+            <line 
+              key={i}
+              x1="50" y1="10" x2="50" y2="40"
+              transform={`rotate(${i * 30} 50 50)`}
+            />
+          ))}
+          {[...Array(24)].map((_, i) => (
+            <path 
+              key={`tooth-${i}`}
+              d="M48 10 L50 6 L52 10 Z"
+              transform={`rotate(${i * 15} 50 50)`}
+              fill="#D4AF37"
+            />
+          ))}
+        </svg>
+      </motion.div>
+
+      {/* Antique Clockwork / Gear 2 */}
+      <motion.div
+        animate={{ rotate: -360 }}
+        transition={{ duration: 180, repeat: Infinity, ease: "linear" }}
+        className="absolute -bottom-96 -left-48 opacity-[0.02]"
+      >
+        <svg width="1000" height="1000" viewBox="0 0 100 100" fill="none" stroke="#B8860B" strokeWidth="0.5">
+          <circle cx="50" cy="50" r="45" />
+          <circle cx="50" cy="50" r="30" />
+          <circle cx="50" cy="50" r="5" />
+          {[...Array(8)].map((_, i) => (
+            <line 
+              key={i}
+              x1="50" y1="20" x2="50" y2="50"
+              transform={`rotate(${i * 45} 50 50)`}
+            />
+          ))}
+          {[...Array(36)].map((_, i) => (
+            <path 
+              key={`tooth2-${i}`}
+              d="M49 5 L50 2 L51 5 Z"
+              transform={`rotate(${i * 10} 50 50)`}
+              fill="#B8860B"
+            />
+          ))}
+        </svg>
+      </motion.div>
+
+      {/* Abstract Glowing Orbs ("Something round") */}
+      <motion.div
+        animate={{
+          x: ["-5%", "5%", "-5%"],
+          y: ["-5%", "5%", "-5%"],
+        }}
+        transition={{ duration: 25, repeat: Infinity, ease: "easeInOut" }}
+        className="absolute top-1/4 left-1/4 w-[40vw] h-[40vw] bg-primary/20 rounded-full blur-[80px] pointer-events-none"
+      />
+      <motion.div
+        animate={{
+          x: ["5%", "-5%", "5%"],
+          y: ["5%", "-5%", "5%"],
+        }}
+        transition={{ duration: 30, repeat: Infinity, ease: "easeInOut" }}
+        className="absolute bottom-1/4 right-1/4 w-[35vw] h-[35vw] bg-trade-green/15 rounded-full blur-[100px] pointer-events-none"
+      />
+
+      {/* Abstract Trading Trendline */}
+      <motion.div
+        animate={{ x: ["-50%", "0%"] }}
+        transition={{ duration: 50, repeat: Infinity, ease: "linear" }}
+        className="absolute top-1/3 left-0 w-[200vw] h-64 opacity-[0.25] pointer-events-none"
+      >
+        <svg width="100%" height="100%" viewBox="0 0 1000 100" preserveAspectRatio="none">
+          <path d="M0,50 L50,40 L100,60 L150,30 L200,70 L250,20 L300,50 L350,10 L400,80 L450,40 L500,60 L550,20 L600,90 L650,30 L700,50 L750,20 L800,60 L850,30 L900,70 L950,40 L1000,50 M1000,50 L1050,40 L1100,60 L1150,30 L1200,70 L1250,20 L1300,50 L1350,10 L1400,80 L1450,40 L1500,60 L1550,20 L1600,90 L1650,30 L1700,50 L1750,20 L1800,60 L1850,30 L1900,70 L1950,40 L2000,50" fill="none" stroke="#D4AF37" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+        </svg>
+      </motion.div>
+
+      {/* Static Antique Grid Paper Overlay */}
       <div 
-        className="absolute inset-0 bg-[linear-gradient(to_right,#d4af3705_1px,transparent_1px),linear-gradient(to_bottom,#d4af3705_1px,transparent_1px)] bg-[size:40px_40px] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_50%,#000_60%,transparent_100%)] opacity-40 pointer-events-none"
+        className="absolute inset-0 bg-[linear-gradient(to_right,#d4af3708_1px,transparent_1px),linear-gradient(to_bottom,#d4af3708_1px,transparent_1px)] bg-[size:60px_60px] opacity-40 pointer-events-none mix-blend-overlay"
       />
     </div>
   );
 }
-

@@ -37,7 +37,7 @@ export function Sidebar() {
         <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-trade-purple flex items-center justify-center">
           <Activity className="text-white w-5 h-5" />
         </div>
-        <span className="text-xl font-bold tracking-tight text-foreground">TradeSphere</span>
+        <span className="text-xl font-bold tracking-tight text-foreground">MyJournal</span>
       </div>
 
       <nav className="flex-1 space-y-1">

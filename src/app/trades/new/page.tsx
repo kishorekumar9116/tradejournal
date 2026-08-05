@@ -11,13 +11,16 @@ export default function NewTradePage() {
   const { register, handleSubmit, watch, setValue, reset } = useForm<any>({
     defaultValues: {
       date: "",
+      time: "",
       session: "London",
       market: "Forex",
       pair: "",
       tradeType: "Buy",
       status: "Pending",
       confidence: 50,
-      riskPercent: 1.0,
+      stressLevel: 50,
+      focusLevel: 50,
+      expectedRr: 1.0,
       followedPlan: true,
       rating: 0
     }
@@ -25,16 +28,31 @@ export default function NewTradePage() {
 
   useEffect(() => {
     setMounted(true);
-    setValue("date", new Date().toISOString().split('T')[0]);
+    const now = new Date();
+    setValue("date", now.toISOString().split('T')[0]);
+    setValue("time", now.toTimeString().split(' ')[0].substring(0, 5));
   }, [setValue]);
 
   const onSubmit = async (data: any) => {
     setIsSubmitting(true);
     try {
+      const payload = { ...data };
+      if (payload.date && payload.time) {
+        payload.date = new Date(`${payload.date}T${payload.time}`).toISOString();
+      } else if (payload.date) {
+        payload.date = new Date(payload.date).toISOString();
+      }
+
+      if (payload.status === "Break Even" && payload.breakEvenReason) {
+        payload.managementNotes = payload.managementNotes 
+          ? `${payload.managementNotes}\n\nBreak Even Reason: ${payload.breakEvenReason}` 
+          : `Break Even Reason: ${payload.breakEvenReason}`;
+      }
+
       const res = await fetch("/api/trades", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data)
+        body: JSON.stringify(payload)
       });
       if (res.ok) {
         alert("Trade saved successfully!");
@@ -58,7 +76,36 @@ export default function NewTradePage() {
   ];
 
   const confidence = watch("confidence");
+  const stressLevel = watch("stressLevel");
+  const focusLevel = watch("focusLevel");
   const tradeType = watch("tradeType");
+  const status = watch("status");
+  const entryPrice = watch("entryPrice");
+  const exitPrice = watch("exitPrice");
+  const takeProfit = watch("takeProfit");
+  const positionSize = watch("positionSize");
+  const currentProfit = watch("profit");
+
+  useEffect(() => {
+    if (entryPrice && positionSize) {
+      const entry = parseFloat(entryPrice);
+      const size = parseFloat(positionSize);
+      
+      let calculatedProfit = 0;
+      
+      if (exitPrice) {
+        const exit = parseFloat(exitPrice);
+        calculatedProfit = tradeType === "Buy" ? (exit - entry) * size : (entry - exit) * size;
+      } else if (takeProfit) {
+        const tp = parseFloat(takeProfit);
+        calculatedProfit = tradeType === "Buy" ? (tp - entry) * size : (entry - tp) * size;
+      }
+      
+      if (!isNaN(calculatedProfit)) {
+        setValue("profit", parseFloat(calculatedProfit.toFixed(2)));
+      }
+    }
+  }, [entryPrice, exitPrice, takeProfit, positionSize, tradeType, setValue]);
 
   return (
     <div className="max-w-6xl mx-auto">
@@ -122,6 +169,15 @@ export default function NewTradePage() {
                     <div className="w-full h-[42px] bg-secondary/50 border border-border rounded-lg animate-pulse" />
                   )}
                 </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-muted-foreground">Time</label>
+                  {mounted ? (
+                    <input type="time" {...register("time")} className="w-full bg-secondary/50 border border-border rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-primary/50 outline-none transition-all" />
+                  ) : (
+                    <div className="w-full h-[42px] bg-secondary/50 border border-border rounded-lg animate-pulse" />
+                  )}
+                </div>
                 
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-muted-foreground">Pair / Asset</label>
@@ -153,9 +209,18 @@ export default function NewTradePage() {
               id="entry" 
               className="bg-card border border-border rounded-2xl p-6 shadow-sm"
             >
-              <h2 className="text-xl font-bold mb-6 flex items-center gap-2">
-                <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary text-sm">2</div>
-                Entry Details
+              <h2 className="text-xl font-bold mb-6 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary text-sm">2</div>
+                  Entry Details
+                </div>
+                
+                {currentProfit !== undefined && currentProfit !== "" && !isNaN(parseFloat(currentProfit)) && (
+                  <div className={`px-4 py-2 rounded-lg font-bold border flex items-center gap-2 shadow-sm ${parseFloat(currentProfit) >= 0 ? 'bg-trade-green/10 text-trade-green border-trade-green/30' : 'bg-trade-red/10 text-trade-red border-trade-red/30'}`}>
+                    <span>{exitPrice ? "Actual P/L:" : "Expected P/L:"}</span>
+                    <span className="text-xl">{parseFloat(currentProfit) >= 0 ? `+$${parseFloat(currentProfit).toFixed(2)}` : `-$${Math.abs(parseFloat(currentProfit)).toFixed(2)}`}</span>
+                  </div>
+                )}
               </h2>
               
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -173,13 +238,24 @@ export default function NewTradePage() {
                 </div>
                 
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-muted-foreground">Risk %</label>
-                  <input type="number" step="0.1" {...register("riskPercent")} className="w-full bg-secondary/50 border border-border rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-primary/50 outline-none transition-all" />
+                  <label className="text-sm font-medium text-muted-foreground">Exit Price</label>
+                  <input type="number" step="any" {...register("exitPrice")} className="w-full bg-secondary/50 border border-border rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-primary/50 outline-none transition-all" />
+                </div>
+                
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-muted-foreground">Risk / Reward Ratio</label>
+                  <input type="number" step="0.1" {...register("expectedRr")} className="w-full bg-secondary/50 border border-border rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-primary/50 outline-none transition-all" />
                 </div>
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-muted-foreground">Position Size</label>
                   <input type="number" step="any" {...register("positionSize")} className="w-full bg-secondary/50 border border-border rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-primary/50 outline-none transition-all" />
                 </div>
+                
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-trade-green">Profit / Loss ($)</label>
+                  <input type="number" step="any" {...register("profit")} placeholder="e.g. 150.50 or -50.00" className="w-full bg-secondary/50 border border-border rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-trade-green/50 outline-none transition-all" />
+                </div>
+
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-muted-foreground">Status</label>
                   <select {...register("status")} className="w-full bg-secondary/50 border border-border rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-primary/50 outline-none transition-all appearance-none text-foreground">
@@ -189,6 +265,18 @@ export default function NewTradePage() {
                     <option value="Break Even">Break Even</option>
                   </select>
                 </div>
+
+                {status === "Break Even" && (
+                  <div className="space-y-2 md:col-span-3">
+                    <label className="text-sm font-medium text-muted-foreground">Why did you Break Even?</label>
+                    <textarea 
+                      {...register("breakEvenReason")} 
+                      rows={2}
+                      placeholder="Explain what made you move your stop to break even..."
+                      className="w-full bg-secondary/50 border border-border rounded-lg px-4 py-3 focus:ring-2 focus:ring-primary/50 outline-none transition-all resize-y"
+                    />
+                  </div>
+                )}
               </div>
             </div>
 
@@ -238,17 +326,48 @@ export default function NewTradePage() {
               </h2>
               
               <div className="space-y-8">
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <label className="text-sm font-medium text-muted-foreground">Confidence Level</label>
-                    <span className="text-sm font-bold text-primary">{confidence}%</span>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  {/* Confidence */}
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <label className="text-sm font-medium text-muted-foreground">Confidence</label>
+                      <span className="text-sm font-bold text-primary">{confidence}%</span>
+                    </div>
+                    <input 
+                      type="range" 
+                      min="0" max="100" 
+                      {...register("confidence", { valueAsNumber: true })} 
+                      className="w-full h-2 bg-secondary rounded-lg appearance-none cursor-pointer accent-primary"
+                    />
                   </div>
-                  <input 
-                    type="range" 
-                    min="0" max="100" 
-                    {...register("confidence")} 
-                    className="w-full h-2 bg-secondary rounded-lg appearance-none cursor-pointer accent-primary"
-                  />
+
+                  {/* Stress */}
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <label className="text-sm font-medium text-muted-foreground">Stress Level</label>
+                      <span className="text-sm font-bold text-trade-red">{stressLevel}%</span>
+                    </div>
+                    <input 
+                      type="range" 
+                      min="0" max="100" 
+                      {...register("stressLevel", { valueAsNumber: true })} 
+                      className="w-full h-2 bg-secondary rounded-lg appearance-none cursor-pointer accent-trade-red"
+                    />
+                  </div>
+
+                  {/* Focus */}
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <label className="text-sm font-medium text-muted-foreground">Focus Level</label>
+                      <span className="text-sm font-bold text-trade-green">{focusLevel}%</span>
+                    </div>
+                    <input 
+                      type="range" 
+                      min="0" max="100" 
+                      {...register("focusLevel", { valueAsNumber: true })} 
+                      className="w-full h-2 bg-secondary rounded-lg appearance-none cursor-pointer accent-trade-green"
+                    />
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

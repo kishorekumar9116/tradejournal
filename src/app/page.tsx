@@ -3,9 +3,42 @@ import { DashboardCharts } from "@/components/ui/DashboardCharts";
 import { ArrowUpRight, ArrowDownRight, Activity, Target, Zap, DollarSign } from "lucide-react";
 import Link from "next/link";
 
+export const dynamic = "force-dynamic";
+
 export default async function DashboardPage() {
   const trades = await prisma.trade.findMany();
   
+  const activeGoal = await prisma.goal.findFirst({
+    where: { isActive: true },
+    orderBy: { createdAt: 'desc' }
+  });
+
+  let goalProgress = null;
+  if (activeGoal) {
+    const now = new Date();
+    const start = new Date(activeGoal.startDate);
+    const diffTime = now.getTime() - start.getTime();
+    const daysPassed = Math.max(0, Math.floor(diffTime / (1000 * 60 * 60 * 24)));
+    
+    const profitSinceStart = trades
+      .filter(t => new Date(t.date) >= start)
+      .reduce((sum, t) => sum + (t.profit || 0), 0);
+      
+    const dailyTarget = activeGoal.targetProfit / activeGoal.days;
+    const averageDaily = daysPassed > 0 ? profitSinceStart / daysPassed : profitSinceStart;
+    const percentage = Math.min(100, Math.max(0, (profitSinceStart / activeGoal.targetProfit) * 100));
+    const daysLeft = Math.max(0, activeGoal.days - daysPassed);
+
+    goalProgress = {
+      target: activeGoal.targetProfit,
+      current: profitSinceStart,
+      dailyTarget,
+      averageDaily,
+      percentage,
+      daysLeft
+    };
+  }
+
   const totalTrades = trades.length;
   const wins = trades.filter(t => t.status === "Win").length;
   const losses = trades.filter(t => t.status === "Loss").length;
@@ -20,7 +53,7 @@ export default async function DashboardPage() {
   const profitFactor = grossLoss > 0 ? (grossProfit / grossLoss).toFixed(2) : (grossProfit > 0 ? "∞" : "0.00");
 
   // Calculate Average RR
-  const totalRR = trades.reduce((sum, t) => sum + (t.rr || 0), 0);
+  const totalRR = trades.reduce((sum, t) => sum + (t.actualRr || t.expectedRr || t.rr || 0), 0);
   const averageRR = totalTrades > 0 ? (totalRR / totalTrades).toFixed(2) : "0.00";
 
   const kpis = [
@@ -71,6 +104,49 @@ export default async function DashboardPage() {
           </div>
         ))}
       </div>
+
+      {/* Goal Progress Widget */}
+      {goalProgress && (
+        <div className="bg-card border border-border rounded-2xl p-6 mb-8 relative overflow-hidden group hover:border-primary/30 transition-colors shadow-sm">
+          <div className="absolute top-0 left-0 w-1 h-full bg-primary"></div>
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div className="flex-1">
+              <h3 className="text-lg font-bold flex items-center gap-2 mb-2">
+                <Target className="w-5 h-5 text-primary" /> Active Profit Goal
+              </h3>
+              <div className="flex justify-between text-sm mb-2">
+                <span className="text-muted-foreground">Progress: ${goalProgress.current.toLocaleString(undefined, {maximumFractionDigits:2})} / ${goalProgress.target.toLocaleString(undefined, {maximumFractionDigits:2})}</span>
+                <span className="font-bold text-primary">{goalProgress.percentage.toFixed(1)}%</span>
+              </div>
+              <div className="w-full bg-secondary/80 rounded-full h-3 overflow-hidden shadow-inner">
+                <div 
+                  className="bg-primary h-full rounded-full transition-all duration-1000 relative overflow-hidden" 
+                  style={{ width: `${goalProgress.percentage}%` }}
+                >
+                  <div className="absolute inset-0 bg-white/20 w-full h-full animate-[shimmer_2s_infinite]"></div>
+                </div>
+              </div>
+            </div>
+            
+            <div className="flex gap-6 md:border-l border-border md:pl-6">
+              <div>
+                <p className="text-sm text-muted-foreground mb-1">Required Daily</p>
+                <p className="text-xl font-bold">${goalProgress.dailyTarget.toLocaleString(undefined, {maximumFractionDigits:2})}</p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground mb-1">Actual Daily</p>
+                <p className={`text-xl font-bold ${goalProgress.averageDaily >= goalProgress.dailyTarget ? 'text-trade-green' : 'text-trade-red'}`}>
+                  ${goalProgress.averageDaily.toLocaleString(undefined, {maximumFractionDigits:2})}
+                </p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground mb-1">Days Left</p>
+                <p className="text-xl font-bold">{goalProgress.daysLeft}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Charts Section */}
       <DashboardCharts trades={trades} />

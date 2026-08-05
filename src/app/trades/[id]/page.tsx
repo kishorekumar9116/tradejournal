@@ -69,7 +69,7 @@ export default async function TradeDetailPage({ params }: { params: Promise<{ id
             <span className="text-sm font-medium">Profit / Loss</span>
           </div>
           <div className={`text-2xl font-bold ${isWin ? 'text-trade-green' : isLoss ? 'text-trade-red' : ''}`}>
-            {trade.profit !== null ? (trade.profit >= 0 ? `+$${trade.profit}` : `-$${Math.abs(trade.profit)}`) : '—'}
+            {trade.profit !== null ? (trade.profit >= 0 ? `+$${Number(trade.profit).toFixed(2)}` : `-$${Math.abs(Number(trade.profit)).toFixed(2)}`) : '—'}
           </div>
         </div>
         <div className="bg-card border border-border rounded-xl p-4">
@@ -78,7 +78,7 @@ export default async function TradeDetailPage({ params }: { params: Promise<{ id
             <span className="text-sm font-medium">Risk / Reward</span>
           </div>
           <div className="text-2xl font-bold">
-            {trade.actualRr ? `1:${trade.actualRr}` : (trade.expectedRr ? `1:${trade.expectedRr} (Exp)` : '—')}
+            {trade.actualRr ? `1:${Math.round(Number(trade.actualRr))}` : (trade.expectedRr ? `1:${Math.round(Number(trade.expectedRr))} (Exp)` : '—')}
           </div>
         </div>
         <div className="bg-card border border-border rounded-xl p-4">

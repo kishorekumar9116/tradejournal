@@ -33,8 +33,39 @@
   --radius-sm: calc(var(--radius) - 4px);
 }
 
-/* Premium Black & Gold Theme (Forced for all modes to maintain aesthetic) */
-:root, .dark {
+/* Light Mode Theme */
+:root {
+  --background: #F8FAFC;          /* Clean slate/gray-50 */
+  --foreground: #0F172A;          /* Slate-900 */
+  --card: #FFFFFF;                /* Pure white */
+  --card-foreground: #0F172A;     
+  --popover: #FFFFFF;
+  --popover-foreground: #0F172A;
+  
+  /* Classy Gold Accent */
+  --primary: #D4AF37;             
+  --primary-foreground: #FFFFFF;  
+  
+  --secondary: #F1F5F9;           /* Slate-100 */
+  --secondary-foreground: #475569; /* Slate-600 */
+  --muted: #F1F5F9;
+  --muted-foreground: #64748B;
+  --accent: #D4AF37;
+  --accent-foreground: #FFFFFF;
+  
+  --destructive: #EF4444;         
+  --destructive-foreground: #FEF2F2;
+  
+  /* Borders and Rings */
+  --border: rgba(212, 175, 55, 0.2); 
+  --input: rgba(212, 175, 55, 0.2);
+  --ring: rgba(212, 175, 55, 0.4);    
+  
+  --radius: 0.75rem;
+}
+
+/* Premium Black & Gold Theme */
+.dark {
   --background: #030305;          /* Classy deep obsidian / midnight */
   --foreground: #F4F4F5;          /* Off-white for text readability */
   --card: #0A0A0E;                /* Very dark slate */
@@ -60,8 +91,6 @@
   --border: rgba(212, 175, 55, 0.12); /* Very subtle gold border */
   --input: rgba(212, 175, 55, 0.12);
   --ring: rgba(212, 175, 55, 0.4);    /* Golden focus ring */
-  
-  --radius: 0.75rem;
 }
 
 @layer base {

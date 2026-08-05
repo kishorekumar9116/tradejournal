@@ -85,7 +85,7 @@ export function TradeCard({ trade, index = 0 }: TradeCardProps) {
                 <Activity className="w-3.5 h-3.5" />
                 <span>RR</span>
               </div>
-              <p className="text-sm font-bold">{trade.actualRr ? `1:${trade.actualRr}` : "N/A"}</p>
+              <p className="text-sm font-bold">{trade.actualRr ? `1:${Math.round(Number(trade.actualRr))}` : "N/A"}</p>
             </div>
           </div>
         </div>

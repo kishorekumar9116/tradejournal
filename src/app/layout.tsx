@@ -7,7 +7,7 @@ import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import { TradingBackground } from "@/components/ui/TradingBackground";
 
 export const metadata: Metadata = {
-  title: "TradeSphere | Professional Trading Journal",
+  title: "MyJournal | Professional Trading Journal",
   description: "A premium trading journal for Forex & Crypto traders.",
 };
 

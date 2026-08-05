@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { TradingCalendar } from "@/components/ui/TradingCalendar";
 
+export const dynamic = "force-dynamic";
+
 export default async function CalendarPage() {
   const trades = await prisma.trade.findMany();
 
