@@ -96,16 +96,13 @@ export default function NewTradePage() {
       if (exitPrice) {
         const exit = parseFloat(exitPrice);
         calculatedProfit = tradeType === "Buy" ? (exit - entry) * size : (entry - exit) * size;
-      } else if (takeProfit) {
-        const tp = parseFloat(takeProfit);
-        calculatedProfit = tradeType === "Buy" ? (tp - entry) * size : (entry - tp) * size;
-      }
-      
-      if (!isNaN(calculatedProfit)) {
-        setValue("profit", parseFloat(calculatedProfit.toFixed(2)));
+        
+        if (!isNaN(calculatedProfit)) {
+          setValue("profit", parseFloat(calculatedProfit.toFixed(2)));
+        }
       }
     }
-  }, [entryPrice, exitPrice, takeProfit, positionSize, tradeType, setValue]);
+  }, [entryPrice, exitPrice, positionSize, tradeType, setValue]);
 
   return (
     <div className="max-w-6xl mx-auto">

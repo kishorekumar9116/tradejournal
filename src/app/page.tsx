@@ -20,9 +20,11 @@ export default async function DashboardPage() {
     const diffTime = now.getTime() - start.getTime();
     const daysPassed = Math.max(0, Math.floor(diffTime / (1000 * 60 * 60 * 24)));
     
-    const profitSinceStart = trades
-      .filter(t => new Date(t.date) >= start)
-      .reduce((sum, t) => sum + (t.profit || 0), 0);
+    const tradesSinceStart = trades.filter(t => new Date(t.date) >= start);
+    
+    const profitSinceStart = tradesSinceStart.reduce((sum, t) => sum + (t.profit || 0), 0);
+    const grossProfitSinceStart = tradesSinceStart.filter(t => (t.profit || 0) > 0).reduce((sum, t) => sum + (t.profit || 0), 0);
+    const grossLossSinceStart = Math.abs(tradesSinceStart.filter(t => (t.profit || 0) < 0).reduce((sum, t) => sum + (t.profit || 0), 0));
       
     const dailyTarget = activeGoal.targetProfit / activeGoal.days;
     const averageDaily = daysPassed > 0 ? profitSinceStart / daysPassed : profitSinceStart;
@@ -32,6 +34,8 @@ export default async function DashboardPage() {
     goalProgress = {
       target: activeGoal.targetProfit,
       current: profitSinceStart,
+      grossProfit: grossProfitSinceStart,
+      grossLoss: grossLossSinceStart,
       dailyTarget,
       averageDaily,
       percentage,
@@ -57,10 +61,11 @@ export default async function DashboardPage() {
   const averageRR = totalTrades > 0 ? (totalRR / totalTrades).toFixed(2) : "0.00";
 
   const kpis = [
-    { label: "Total Profit", value: profit >= 0 ? `+$${profit.toFixed(2)}` : `-$${Math.abs(profit).toFixed(2)}`, icon: DollarSign, color: profit >= 0 ? "text-trade-green" : "text-trade-red", trend: totalTrades ? "+0%" : "0%", isPositive: profit >= 0 },
-    { label: "Win Rate", value: `${winRate}%`, icon: Target, color: "text-primary", trend: totalTrades ? "+0%" : "0%", isPositive: winRate >= 50 },
-    { label: "Profit Factor", value: profitFactor, icon: Activity, color: "text-trade-purple", trend: "0.0", isPositive: Number(profitFactor) >= 1 || profitFactor === "∞" },
-    { label: "Average RR", value: `${averageRR}R`, icon: Zap, color: "text-trade-orange", trend: "0.0", isPositive: Number(averageRR) >= 1 },
+    { label: "Overall Profit", value: `+$${grossProfit.toFixed(2)}`, icon: ArrowUpRight, color: "text-trade-green", trend: "", isPositive: true },
+    { label: "Overall Loss", value: `-$${grossLoss.toFixed(2)}`, icon: ArrowDownRight, color: "text-trade-red", trend: "", isPositive: false },
+    { label: "Net Profit", value: profit >= 0 ? `+$${profit.toFixed(2)}` : `-$${Math.abs(profit).toFixed(2)}`, icon: DollarSign, color: profit >= 0 ? "text-trade-green" : "text-trade-red", trend: "", isPositive: profit >= 0 },
+    { label: "Win Rate", value: `${winRate}%`, icon: Target, color: "text-primary", trend: "", isPositive: winRate >= 50 },
+    { label: "Profit Factor", value: profitFactor, icon: Activity, color: "text-trade-purple", trend: "", isPositive: Number(profitFactor) >= 1 || profitFactor === "∞" },
   ];
 
   return (
@@ -82,7 +87,7 @@ export default async function DashboardPage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6 mb-8">
         {kpis.map((kpi, idx) => (
           <div key={idx} className="bg-card border border-border rounded-2xl p-6 relative overflow-hidden group hover:border-primary/30 transition-colors">
             <div className={`absolute top-0 right-0 w-24 h-24 bg-gradient-to-bl from-${kpi.color.replace('text-', '')}/10 to-transparent rounded-bl-full`} />
@@ -115,7 +120,11 @@ export default async function DashboardPage() {
                 <Target className="w-5 h-5 text-primary" /> Active Profit Goal
               </h3>
               <div className="flex justify-between text-sm mb-2">
-                <span className="text-muted-foreground">Progress: ${goalProgress.current.toLocaleString(undefined, {maximumFractionDigits:2})} / ${goalProgress.target.toLocaleString(undefined, {maximumFractionDigits:2})}</span>
+                <span className="text-muted-foreground">
+                  Net Progress: ${goalProgress.current.toLocaleString(undefined, {maximumFractionDigits:2})} / ${goalProgress.target.toLocaleString(undefined, {maximumFractionDigits:2})}
+                  <span className="ml-2 text-trade-green text-xs hidden sm:inline-block">(+${goalProgress.grossProfit.toFixed(2)})</span>
+                  <span className="ml-1 text-trade-red text-xs hidden sm:inline-block">(-${goalProgress.grossLoss.toFixed(2)})</span>
+                </span>
                 <span className="font-bold text-primary">{goalProgress.percentage.toFixed(1)}%</span>
               </div>
               <div className="w-full bg-secondary/80 rounded-full h-3 overflow-hidden shadow-inner">

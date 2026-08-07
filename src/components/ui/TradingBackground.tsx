@@ -5,34 +5,45 @@ import { useEffect, useState } from "react";
 
 export function TradingBackground() {
   const [mounted, setMounted] = useState(false);
+  const [particles, setParticles] = useState<any[]>([]);
 
   useEffect(() => {
     setMounted(true);
+    setParticles([...Array(20)].map(() => ({
+      x1: Math.random() * 60 - 30,
+      x2: Math.random() * -60 + 30,
+      scale: Math.random() * 1.5 + 0.5,
+      duration: 15 + Math.random() * 25,
+      delay: -(Math.random() * 30),
+      left: `${Math.random() * 100}%`,
+      width: `${Math.random() * 4 + 1}px`,
+      height: `${Math.random() * 4 + 1}px`
+    })));
   }, []);
 
   return (
     <div className="fixed inset-0 z-[-1] overflow-hidden pointer-events-none bg-background transition-colors duration-500">
       {/* Floating Kinetic Gold Embers */}
-      {mounted && [...Array(20)].map((_, i) => (
+      {mounted && particles.map((p, i) => (
         <motion.div
           key={i}
           animate={{ 
             y: ["110vh", "-10vh"],
-            x: [Math.random() * 60 - 30, Math.random() * -60 + 30],
+            x: [p.x1, p.x2],
             opacity: [0, 0.6, 0],
-            scale: [1, Math.random() * 1.5 + 0.5, 1]
+            scale: [1, p.scale, 1]
           }}
           transition={{ 
-            duration: 15 + Math.random() * 25, 
+            duration: p.duration, 
             repeat: Infinity, 
             ease: "linear",
-            delay: -(Math.random() * 30)
+            delay: p.delay
           }}
           className="absolute w-1 h-1 bg-primary rounded-full blur-[1px] shadow-[0_0_12px_rgba(212,175,55,0.8)]"
           style={{ 
-            left: `${Math.random() * 100}%`,
-            width: `${Math.random() * 4 + 1}px`,
-            height: `${Math.random() * 4 + 1}px`
+            left: p.left,
+            width: p.width,
+            height: p.height
           }}
         />
       ))}

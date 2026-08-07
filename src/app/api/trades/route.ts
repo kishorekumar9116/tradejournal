@@ -16,21 +16,19 @@ export async function POST(req: Request) {
         let profit = data.profit ? parseFloat(data.profit) : null;
         let actualRr = data.actualRr ? parseFloat(data.actualRr) : null;
 
-        // Auto-calculate profit if missing
-        if (profit === null && positionSize !== null && data.status !== 'Pending') {
-          const exit = exitPrice ?? (data.status === 'Win' ? takeProfit : data.status === 'Loss' ? stopLoss : entryPrice);
+        // Auto-calculate profit if missing and exitPrice is available
+        if (profit === null && positionSize !== null && data.status !== 'Pending' && exitPrice !== null) {
           if (data.tradeType === 'Buy') {
-            profit = (exit - entryPrice) * positionSize;
+            profit = (exitPrice - entryPrice) * positionSize;
           } else {
-            profit = (entryPrice - exit) * positionSize;
+            profit = (entryPrice - exitPrice) * positionSize;
           }
         }
 
-        // Auto-calculate RR if missing
-        if (actualRr === null && stopLoss !== entryPrice && data.status !== 'Pending') {
-          const exit = exitPrice ?? (data.status === 'Win' ? takeProfit : data.status === 'Loss' ? stopLoss : entryPrice);
+        // Auto-calculate RR if missing and exitPrice is available
+        if (actualRr === null && stopLoss !== entryPrice && data.status !== 'Pending' && exitPrice !== null) {
           const risk = Math.abs(entryPrice - stopLoss);
-          const reward = data.tradeType === 'Buy' ? (exit - entryPrice) : (entryPrice - exit);
+          const reward = data.tradeType === 'Buy' ? (exitPrice - entryPrice) : (entryPrice - exitPrice);
           actualRr = reward / risk;
         }
 
