@@ -4,6 +4,8 @@ import Link from "next/link";
 import { ArrowLeft, Target, Activity, Zap, DollarSign, Calendar, Clock, BarChart3, TrendingUp, NotebookPen, Edit } from "lucide-react";
 import { format } from "date-fns";
 
+export const dynamic = "force-dynamic";
+
 export default async function TradeDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = await params;
   const trade = await prisma.trade.findUnique({
