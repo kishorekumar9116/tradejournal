@@ -22,9 +22,12 @@ export default async function DashboardPage() {
     
     const tradesSinceStart = trades.filter(t => new Date(t.date) >= start);
     
-    const profitSinceStart = tradesSinceStart.reduce((sum, t) => sum + (t.profit || 0), 0);
-    const grossProfitSinceStart = tradesSinceStart.filter(t => (t.profit || 0) > 0).reduce((sum, t) => sum + (t.profit || 0), 0);
-    const grossLossSinceStart = Math.abs(tradesSinceStart.filter(t => (t.profit || 0) < 0).reduce((sum, t) => sum + (t.profit || 0), 0));
+    const winningSinceStart = tradesSinceStart.filter(t => t.status === "Win" || (t.status !== "Loss" && (t.profit || 0) > 0));
+    const losingSinceStart = tradesSinceStart.filter(t => t.status === "Loss" || (t.status !== "Win" && (t.profit || 0) < 0));
+    
+    const grossProfitSinceStart = winningSinceStart.reduce((sum, t) => sum + Math.abs(t.profit || 0), 0);
+    const grossLossSinceStart = losingSinceStart.reduce((sum, t) => sum + Math.abs(t.profit || 0), 0);
+    const profitSinceStart = grossProfitSinceStart - grossLossSinceStart;
       
     const dailyTarget = activeGoal.targetProfit / activeGoal.days;
     const averageDaily = daysPassed > 0 ? profitSinceStart / daysPassed : profitSinceStart;
@@ -48,12 +51,13 @@ export default async function DashboardPage() {
   const losses = trades.filter(t => t.status === "Loss").length;
   const winRate = totalTrades ? Math.round((wins / totalTrades) * 100) : 0;
   
-  // Actual profit calculation
-  const profit = trades.reduce((sum, t) => sum + (t.profit || 0), 0);
-  
-  // Calculate Profit Factor (Gross Profit / Gross Loss)
-  const grossProfit = trades.filter(t => (t.profit || 0) > 0).reduce((sum, t) => sum + (t.profit || 0), 0);
-  const grossLoss = Math.abs(trades.filter(t => (t.profit || 0) < 0).reduce((sum, t) => sum + (t.profit || 0), 0));
+  // Calculate Gross Profit & Gross Loss ensuring Loss trades are strictly in Overall Loss with minus symbol
+  const winningTrades = trades.filter(t => t.status === "Win" || (t.status !== "Loss" && (t.profit || 0) > 0));
+  const losingTrades = trades.filter(t => t.status === "Loss" || (t.status !== "Win" && (t.profit || 0) < 0));
+
+  const grossProfit = winningTrades.reduce((sum, t) => sum + Math.abs(t.profit || 0), 0);
+  const grossLoss = losingTrades.reduce((sum, t) => sum + Math.abs(t.profit || 0), 0);
+  const profit = grossProfit - grossLoss;
   const profitFactor = grossLoss > 0 ? (grossProfit / grossLoss).toFixed(2) : (grossProfit > 0 ? "∞" : "0.00");
 
   // Calculate Average RR

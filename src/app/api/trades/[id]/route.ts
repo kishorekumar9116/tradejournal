@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { deleteTradeAndAllScreenshots, attachSignedUrlsToScreenshots } from "@/lib/supabase-admin";
 
 export const dynamic = "force-dynamic";
 
@@ -11,13 +12,26 @@ export async function GET(
     const resolvedParams = await params;
     const trade = await prisma.trade.findUnique({
       where: { id: resolvedParams.id },
+      include: {
+        tradeScreenshots: {
+          orderBy: { createdAt: "asc" },
+        },
+      },
     });
 
     if (!trade) {
       return NextResponse.json({ error: "Trade not found" }, { status: 404 });
     }
 
-    return NextResponse.json(trade);
+    let tradeScreenshots = trade.tradeScreenshots || [];
+    if (process.env.SUPABASE_SERVICE_ROLE_KEY && tradeScreenshots.length > 0) {
+      tradeScreenshots = await attachSignedUrlsToScreenshots(tradeScreenshots);
+    }
+
+    return NextResponse.json({
+      ...trade,
+      tradeScreenshots,
+    });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
@@ -56,6 +70,18 @@ export async function PUT(
       actualRr = reward / risk;
     }
 
+    // Enforce proper sign based on status: Loss is always negative with minus sign
+    if (data.status === "Loss" && profit !== null) {
+      profit = -Math.abs(profit);
+      if (actualRr !== null) actualRr = -Math.abs(actualRr);
+    } else if (data.status === "Win" && profit !== null) {
+      profit = Math.abs(profit);
+      if (actualRr !== null) actualRr = Math.abs(actualRr);
+    } else if (data.status === "Break Even") {
+      profit = 0;
+      actualRr = 0;
+    }
+
     const trade = await prisma.trade.update({
       where: { id: resolvedParams.id },
       data: {
@@ -83,11 +109,11 @@ export async function PUT(
         status: data.status || "Pending",
         
         strategy: data.strategy,
-        confirmations: data.confirmations ? JSON.stringify(data.confirmations) : JSON.stringify([]),
+        confirmations: data.confirmations ? (typeof data.confirmations === "string" ? data.confirmations : JSON.stringify(data.confirmations)) : JSON.stringify([]),
         
         fundamentalNotes: data.fundamentalNotes,
         fundamentalBias: data.fundamentalBias,
-        timeframeBias: data.timeframeBias ? JSON.stringify(data.timeframeBias) : JSON.stringify({}),
+        timeframeBias: data.timeframeBias ? (typeof data.timeframeBias === "string" ? data.timeframeBias : JSON.stringify(data.timeframeBias)) : JSON.stringify({}),
         marketCondition: data.marketCondition,
         technicalNotes: data.technicalNotes,
         
@@ -109,12 +135,26 @@ export async function PUT(
         
         lessonsLearned: data.lessonsLearned,
         
+        screenshots: data.screenshots !== undefined
+          ? (typeof data.screenshots === "string" ? data.screenshots : JSON.stringify(data.screenshots))
+          : undefined,
+
         tags: data.tags,
         rating: data.rating ? parseInt(data.rating) : null,
-      }
+      },
+      include: {
+        tradeScreenshots: {
+          orderBy: { createdAt: "asc" },
+        },
+      },
     });
 
-    return NextResponse.json({ success: true, trade }, { status: 200 });
+    let tradeScreenshots = trade.tradeScreenshots || [];
+    if (process.env.SUPABASE_SERVICE_ROLE_KEY && tradeScreenshots.length > 0) {
+      tradeScreenshots = await attachSignedUrlsToScreenshots(tradeScreenshots);
+    }
+
+    return NextResponse.json({ success: true, trade: { ...trade, tradeScreenshots } }, { status: 200 });
   } catch (error: any) {
     console.error("Failed to update trade:", error);
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
@@ -127,11 +167,10 @@ export async function DELETE(
 ) {
   try {
     const resolvedParams = await params;
-    await prisma.trade.delete({
-      where: { id: resolvedParams.id },
-    });
+    await deleteTradeAndAllScreenshots(resolvedParams.id);
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (error: any) {
+    console.error("Failed to delete trade:", error);
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }

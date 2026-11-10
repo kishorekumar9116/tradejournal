@@ -30,10 +30,17 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# database & backups
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+/backups/
+
+# env files
 .env
+.env*
 .env*.local
-!.env.production
 
 # vercel
 .vercel

@@ -5,6 +5,10 @@ import { Save, ArrowLeft } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import {
+  ScreenshotUploadSection,
+  SelectedScreenshotFile,
+} from "@/components/trades/ScreenshotUploadSection";
 
 export default function EditTradePage() {
   const params = useParams();
@@ -14,6 +18,12 @@ export default function EditTradePage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [isUploadingScreenshots, setIsUploadingScreenshots] = useState(false);
+
+  // New screenshot state for 3 categories
+  const [entryFiles, setEntryFiles] = useState<SelectedScreenshotFile[]>([]);
+  const [duringFiles, setDuringFiles] = useState<SelectedScreenshotFile[]>([]);
+  const [exitFiles, setExitFiles] = useState<SelectedScreenshotFile[]>([]);
   
   const { register, handleSubmit, watch, setValue, reset } = useForm<any>();
 
@@ -30,6 +40,7 @@ export default function EditTradePage() {
           const tradeDate = new Date(trade.date);
           trade.date = tradeDate.toISOString().split('T')[0];
           trade.time = tradeDate.toTimeString().split(' ')[0].substring(0, 5);
+
           reset(trade);
         } else {
           alert("Failed to load trade");
@@ -47,6 +58,28 @@ export default function EditTradePage() {
     }
   }, [id, reset, router]);
 
+  const uploadCategoryScreenshots = async (
+    stage: "ENTRY" | "DURING" | "EXIT",
+    files: SelectedScreenshotFile[]
+  ) => {
+    if (files.length === 0) return;
+    const formData = new FormData();
+    formData.append("stage", stage);
+    for (const item of files) {
+      formData.append("file", item.file);
+    }
+
+    const res = await fetch(`/api/trades/${id}/screenshots`, {
+      method: "POST",
+      body: formData,
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || `Failed to upload ${stage.toLowerCase()} screenshots.`);
+    }
+  };
+
   const onSubmit = async (data: any) => {
     setIsSubmitting(true);
     try {
@@ -63,22 +96,44 @@ export default function EditTradePage() {
           : `Break Even Reason: ${payload.breakEvenReason}`;
       }
 
+      // Enforce proper sign: Loss is always negative with minus sign
+      if (payload.status === "Loss" && payload.profit !== undefined && payload.profit !== null && payload.profit !== "") {
+        payload.profit = -Math.abs(parseFloat(payload.profit));
+      } else if (payload.status === "Win" && payload.profit !== undefined && payload.profit !== null && payload.profit !== "") {
+        payload.profit = Math.abs(parseFloat(payload.profit));
+      } else if (payload.status === "Break Even") {
+        payload.profit = 0;
+      }
+
       const res = await fetch(`/api/trades/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       });
-      if (res.ok) {
-        alert("Trade updated successfully!");
-        router.push(`/trades/${id}`);
-      } else {
-        alert("Failed to update trade.");
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || "Failed to update trade.");
       }
-    } catch (err) {
+
+      // Upload any newly selected screenshots
+      const totalNewFiles = entryFiles.length + duringFiles.length + exitFiles.length;
+      if (totalNewFiles > 0) {
+        setIsUploadingScreenshots(true);
+        if (entryFiles.length > 0) await uploadCategoryScreenshots("ENTRY", entryFiles);
+        if (duringFiles.length > 0) await uploadCategoryScreenshots("DURING", duringFiles);
+        if (exitFiles.length > 0) await uploadCategoryScreenshots("EXIT", exitFiles);
+      }
+
+      alert("Trade updated successfully!");
+      router.push(`/trades/${id}`);
+      router.refresh();
+    } catch (err: any) {
       console.error(err);
-      alert("An error occurred.");
+      alert(err?.message || "An error occurred while updating the trade.");
     } finally {
       setIsSubmitting(false);
+      setIsUploadingScreenshots(false);
     }
   };
 
@@ -87,6 +142,9 @@ export default function EditTradePage() {
     { id: "entry", label: "Entry Details" },
     { id: "strategy", label: "Strategy" },
     { id: "psychology", label: "Psychology" },
+    { id: "entry-screenshots", label: "Entry Screenshots" },
+    { id: "during-screenshots", label: "During Trade Screenshots" },
+    { id: "exit-screenshots", label: "Exit Screenshots" },
   ];
 
   const confidence = watch("confidence") || 50;
@@ -142,7 +200,9 @@ export default function EditTradePage() {
           disabled={isSubmitting}
           className="bg-primary text-primary-foreground px-6 py-2.5 rounded-lg font-medium flex items-center justify-center gap-2 hover:bg-primary/90 transition-all shadow-lg shadow-primary/20 disabled:opacity-50 w-full md:w-auto"
         >
-          {isSubmitting ? "Saving..." : (
+          {isSubmitting ? (
+            isUploadingScreenshots ? "Uploading Screenshots..." : "Saving..."
+          ) : (
             <>
               <Save className="w-4 h-4" />
               Save Changes
@@ -409,6 +469,66 @@ export default function EditTradePage() {
                   </div>
                 </div>
               </div>
+            </div>
+
+            {/* Category A: Entry Screenshots */}
+            <ScreenshotUploadSection
+              sectionId="entry-screenshots"
+              stepNumber={5}
+              stage="ENTRY"
+              title="Entry Screenshots"
+              categoryLabel="Category A: Setup"
+              description="Charts showing the setup, key levels, and analysis before entering the trade."
+              files={entryFiles}
+              onAddFiles={(newFiles) => setEntryFiles((prev) => [...prev, ...newFiles])}
+              onRemoveFile={(id) => setEntryFiles((prev) => prev.filter((f) => f.id !== id))}
+              isUploading={isUploadingScreenshots}
+            />
+
+            {/* Category B: During Trade Screenshots */}
+            <ScreenshotUploadSection
+              sectionId="during-screenshots"
+              stepNumber={6}
+              stage="DURING"
+              title="During Trade Screenshots"
+              categoryLabel="Category B: Management"
+              description="Charts showing how the trade developed, order flow, pullbacks, and management."
+              files={duringFiles}
+              onAddFiles={(newFiles) => setDuringFiles((prev) => [...prev, ...newFiles])}
+              onRemoveFile={(id) => setDuringFiles((prev) => prev.filter((f) => f.id !== id))}
+              isUploading={isUploadingScreenshots}
+            />
+
+            {/* Category C: Exit Screenshots */}
+            <ScreenshotUploadSection
+              sectionId="exit-screenshots"
+              stepNumber={7}
+              stage="EXIT"
+              title="Exit Screenshots"
+              categoryLabel="Category C: Result"
+              description="Charts showing the closing position, final result, and post-trade structure."
+              files={exitFiles}
+              onAddFiles={(newFiles) => setExitFiles((prev) => [...prev, ...newFiles])}
+              onRemoveFile={(id) => setExitFiles((prev) => prev.filter((f) => f.id !== id))}
+              isUploading={isUploadingScreenshots}
+            />
+
+            {/* Bottom Submit Action */}
+            <div className="pt-4 flex justify-end">
+              <button 
+                type="submit"
+                disabled={isSubmitting}
+                className="bg-primary text-primary-foreground px-8 py-3 rounded-xl font-medium flex items-center justify-center gap-2 hover:bg-primary/90 transition-all shadow-lg shadow-primary/20 disabled:opacity-50 w-full sm:w-auto text-base cursor-pointer"
+              >
+                {isSubmitting ? (
+                  isUploadingScreenshots ? "Uploading Screenshots..." : "Saving Changes..."
+                ) : (
+                  <>
+                    <Save className="w-5 h-5" />
+                    Save Changes
+                  </>
+                )}
+              </button>
             </div>
           </form>
         </div>

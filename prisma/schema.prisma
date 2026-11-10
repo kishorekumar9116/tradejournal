@@ -3,8 +3,9 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 model Trade {
@@ -85,6 +86,25 @@ model Trade {
 
   // Trade Rating
   rating           Int?    // 1-5
+
+  // Relational screenshots
+  tradeScreenshots TradeScreenshot[]
+}
+
+model TradeScreenshot {
+  id          String   @id @default(uuid())
+  tradeId     String
+  storagePath String
+  fileName    String
+  mimeType    String
+  fileSize    Int
+  stage       String   // ENTRY, DURING, EXIT
+  createdAt   DateTime @default(now())
+
+  trade       Trade    @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+
+  @@index([tradeId])
+  @@index([stage])
 }
 
 model Goal {

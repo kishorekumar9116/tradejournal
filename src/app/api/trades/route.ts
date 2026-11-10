@@ -32,6 +32,18 @@ export async function POST(req: Request) {
           actualRr = reward / risk;
         }
 
+        // Enforce proper sign based on status: Loss is always negative with minus sign
+        if (data.status === "Loss" && profit !== null) {
+          profit = -Math.abs(profit);
+          if (actualRr !== null) actualRr = -Math.abs(actualRr);
+        } else if (data.status === "Win" && profit !== null) {
+          profit = Math.abs(profit);
+          if (actualRr !== null) actualRr = Math.abs(actualRr);
+        } else if (data.status === "Break Even") {
+          profit = 0;
+          actualRr = 0;
+        }
+
         const trade = await prisma.trade.create({
           data: {
             date: new Date(data.date),
@@ -84,6 +96,10 @@ export async function POST(req: Request) {
         
         lessonsLearned: data.lessonsLearned,
         
+        screenshots: data.screenshots 
+          ? (typeof data.screenshots === "string" ? data.screenshots : JSON.stringify(data.screenshots))
+          : null,
+
         tags: data.tags,
         rating: data.rating ? parseInt(data.rating) : null,
       }

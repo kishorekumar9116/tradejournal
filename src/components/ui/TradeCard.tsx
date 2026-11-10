@@ -68,6 +68,18 @@ export function TradeCard({ trade, index = 0 }: TradeCardProps) {
               )}>
                 {trade.status}
               </span>
+              {trade.profit !== null && trade.profit !== undefined && (
+                <p className={cn(
+                  "text-xs font-bold mt-1.5",
+                  isLoss ? "text-trade-red" : isWin ? "text-trade-green" : "text-muted-foreground"
+                )}>
+                  {isLoss
+                    ? `-$${Math.abs(Number(trade.profit)).toFixed(2)}`
+                    : Number(trade.profit) >= 0
+                    ? `+$${Number(trade.profit).toFixed(2)}`
+                    : `-$${Math.abs(Number(trade.profit)).toFixed(2)}`}
+                </p>
+              )}
             </div>
           </div>
 

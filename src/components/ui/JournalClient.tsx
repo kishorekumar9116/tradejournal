@@ -28,13 +28,9 @@ export function JournalClient({ initialTrades }: JournalClientProps) {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const profitTrades = initialTrades.filter(
-    (t) => t.status === "Win" || (t.profit !== null && Number(t.profit) > 0)
-  );
-
-  const lossTrades = initialTrades.filter(
-    (t) => t.status === "Loss" || (t.profit !== null && Number(t.profit) < 0)
-  );
+  // Strictly show winning trades for Profit Logs, and losing trades for Loss Logs
+  const profitTrades = initialTrades.filter((t) => t.status === "Win");
+  const lossTrades = initialTrades.filter((t) => t.status === "Loss");
 
   const filteredTrades =
     filter === "profit"
