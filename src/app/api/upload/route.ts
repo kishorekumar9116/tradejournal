@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { uploadScreenshotFile, ScreenshotStage } from "@/lib/supabase-admin";
+import { getErrorMessage } from "@/lib/trade-helpers";
 
 export const dynamic = "force-dynamic";
 
@@ -10,11 +11,15 @@ export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
   try {
     const formData = await req.formData();
-    const file = formData.get("file") as File | null;
+    const file = formData.get("file");
     const tradeId = (formData.get("tradeId") as string) || null;
-    const stage = ((formData.get("stage") as string) || (formData.get("type") as string) || "ENTRY").toUpperCase() as ScreenshotStage;
+    const stage = (
+      (formData.get("stage") as string) ||
+      (formData.get("type") as string) ||
+      "ENTRY"
+    ).toUpperCase() as ScreenshotStage;
 
-    if (!file) {
+    if (!(file instanceof File)) {
       return NextResponse.json({ error: "No file provided" }, { status: 400 });
     }
 
@@ -32,14 +37,17 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: true, screenshot: record });
     }
 
-    return NextResponse.json({
-      success: true,
-      message: "Please use /api/trades/[id]/screenshots to upload trade-associated screenshots.",
-    });
-  } catch (error: any) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: "Please supply tradeId or use /api/trades/[id]/screenshots.",
+      },
+      { status: 400 }
+    );
+  } catch (error: unknown) {
     console.error("Upload error:", error);
     return NextResponse.json(
-      { error: error?.message || "Internal upload error" },
+      { error: getErrorMessage(error, "Internal upload error") },
       { status: 500 }
     );
   }

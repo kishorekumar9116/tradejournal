@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getErrorMessage } from "@/lib/trade-helpers";
 
 export const dynamic = "force-dynamic";
 
@@ -23,11 +24,9 @@ export async function GET() {
 
     const enhancedGoals = goals.map((goal) => {
       const start = new Date(goal.startDate);
-      // End date is start date + days
       const end = new Date(start.getTime() + goal.days * 24 * 60 * 60 * 1000);
       const isDateCrossed = now.getTime() > end.getTime();
 
-      // Find trades logged within this goal's window
       const tradesInPeriod = trades.filter((t) => {
         const tradeDate = new Date(t.date);
         return tradeDate >= start && tradeDate <= end;
@@ -37,10 +36,10 @@ export async function GET() {
       const isTargetMet = achievedProfit >= goal.targetProfit;
 
       let status: "completed" | "expired" | "active" | "inactive" = "active";
-      if (isDateCrossed) {
-        status = isTargetMet ? "completed" : "expired";
-      } else if (isTargetMet) {
+      if (isTargetMet) {
         status = "completed";
+      } else if (isDateCrossed) {
+        status = "expired";
       } else if (!goal.isActive) {
         status = "inactive";
       }
@@ -58,22 +57,56 @@ export async function GET() {
         status,
         daysPassed,
         daysLeft,
-        progressPercent: Math.min(100, Math.max(0, (achievedProfit / goal.targetProfit) * 100)),
+        progressPercent:
+          goal.targetProfit > 0
+            ? Math.min(100, Math.max(0, (achievedProfit / goal.targetProfit) * 100))
+            : 0,
       };
     });
 
     return NextResponse.json(enhancedGoals);
-  } catch (error) {
-    return NextResponse.json({ error: "Failed to fetch goals" }, { status: 500 });
+  } catch (error: unknown) {
+    console.error("Failed to fetch goals:", error);
+    return NextResponse.json(
+      { error: getErrorMessage(error, "Failed to fetch goals") },
+      { status: 500 }
+    );
   }
 }
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const { targetProfit, days, startDate } = body;
+    const body = (await request.json()) as {
+      targetProfit?: string | number;
+      days?: string | number;
+      startDate?: string;
+    };
 
-    // Deactivate previous goals
+    const targetProfit = Number(body.targetProfit);
+    const days = Number(body.days);
+    const startDate = body.startDate ? new Date(body.startDate) : new Date();
+
+    if (!Number.isFinite(targetProfit) || targetProfit <= 0) {
+      return NextResponse.json(
+        { error: "Target profit must be greater than 0." },
+        { status: 400 }
+      );
+    }
+
+    if (!Number.isInteger(days) || days <= 0) {
+      return NextResponse.json(
+        { error: "Timeframe days must be a positive integer." },
+        { status: 400 }
+      );
+    }
+
+    if (Number.isNaN(startDate.getTime())) {
+      return NextResponse.json(
+        { error: "Start date is invalid." },
+        { status: 400 }
+      );
+    }
+
     await prisma.goal.updateMany({
       where: { isActive: true },
       data: { isActive: false },
@@ -81,16 +114,49 @@ export async function POST(request: Request) {
 
     const newGoal = await prisma.goal.create({
       data: {
-        targetProfit: parseFloat(targetProfit),
-        days: parseInt(days),
-        startDate: new Date(startDate),
+        targetProfit,
+        days,
+        startDate,
         isActive: true,
       },
     });
 
     return NextResponse.json(newGoal, { status: 201 });
-  } catch (error) {
-    return NextResponse.json({ error: "Failed to create goal" }, { status: 500 });
+  } catch (error: unknown) {
+    console.error("Failed to create goal:", error);
+    return NextResponse.json(
+      { error: getErrorMessage(error, "Failed to create goal") },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    const body = (await request.json()) as { id?: string; isActive?: boolean };
+    if (!body.id) {
+      return NextResponse.json({ error: "Goal ID is required" }, { status: 400 });
+    }
+
+    if (body.isActive) {
+      await prisma.goal.updateMany({
+        where: { isActive: true },
+        data: { isActive: false },
+      });
+    }
+
+    const updated = await prisma.goal.update({
+      where: { id: body.id },
+      data: { isActive: Boolean(body.isActive) },
+    });
+
+    return NextResponse.json(updated);
+  } catch (error: unknown) {
+    console.error("Failed to update goal:", error);
+    return NextResponse.json(
+      { error: getErrorMessage(error, "Failed to update goal") },
+      { status: 500 }
+    );
   }
 }
 
@@ -103,8 +169,11 @@ export async function DELETE(request: Request) {
     }
     await prisma.goal.delete({ where: { id } });
     return NextResponse.json({ success: true });
-  } catch (error) {
-    return NextResponse.json({ error: "Failed to delete goal" }, { status: 500 });
+  } catch (error: unknown) {
+    console.error("Failed to delete goal:", error);
+    return NextResponse.json(
+      { error: getErrorMessage(error, "Failed to delete goal") },
+      { status: 500 }
+    );
   }
 }
-

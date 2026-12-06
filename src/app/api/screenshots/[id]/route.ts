@@ -1,22 +1,21 @@
 import { NextResponse } from "next/server";
 import { deleteTradeScreenshot } from "@/lib/supabase-admin";
+import { getErrorMessage } from "@/lib/trade-helpers";
 
 export const dynamic = "force-dynamic";
 
 export async function DELETE(
-  req: Request,
+  _req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const resolvedParams = await params;
     await deleteTradeScreenshot(resolvedParams.id);
     return NextResponse.json({ success: true }, { status: 200 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Failed to delete screenshot:", error);
-    return NextResponse.json(
-      { success: false, error: error.message || "Failed to delete screenshot" },
-      { status: 500 }
-    );
+    const message = getErrorMessage(error, "Failed to delete screenshot");
+    const status = message.toLowerCase().includes("not found") ? 404 : 500;
+    return NextResponse.json({ success: false, error: message }, { status });
   }
 }
-

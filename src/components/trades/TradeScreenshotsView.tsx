@@ -9,12 +9,10 @@ import {
   Plus,
   Trash2,
   UploadCloud,
-  CheckCircle2,
-  Clock,
-  Check,
   AlertCircle,
   FileImage,
 } from "lucide-react";
+import { getErrorMessage } from "@/lib/trade-helpers";
 
 export interface TradeScreenshotItem {
   id: string;
@@ -118,8 +116,8 @@ export function TradeScreenshotsView({
       setScreenshots((prev) => [...prev, ...data.screenshots]);
       setSelectedFiles([]);
       setShowAddModal(false);
-    } catch (err: any) {
-      setUploadError(err.message || "Upload failed");
+    } catch (err: unknown) {
+      setUploadError(getErrorMessage(err, "Upload failed"));
     } finally {
       setIsUploading(false);
     }
@@ -135,13 +133,13 @@ export function TradeScreenshotsView({
       });
 
       if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(data.error || "Failed to delete screenshot");
       }
 
       setScreenshots((prev) => prev.filter((s) => s.id !== screenshotId));
-    } catch (err: any) {
-      alert(err.message || "Could not delete screenshot");
+    } catch (err: unknown) {
+      alert(getErrorMessage(err, "Could not delete screenshot"));
     } finally {
       setDeletingId(null);
     }
@@ -164,6 +162,7 @@ export function TradeScreenshotsView({
       >
         <div className="relative aspect-video w-full bg-black/40 overflow-hidden flex items-center justify-center">
           {url ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
             <img
               src={url}
               alt={item.fileName}
@@ -314,6 +313,7 @@ export function TradeScreenshotsView({
                         onClick={() => setActiveModalImage({ url: leg.url, title: leg.title })}
                         className="aspect-video w-full bg-black/40 cursor-pointer overflow-hidden flex items-center justify-center"
                       >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={leg.url}
                           alt={leg.title}
@@ -474,6 +474,7 @@ export function TradeScreenshotsView({
 
             {/* Image Body */}
             <div className="p-4 flex items-center justify-center overflow-auto bg-black/60 max-h-[calc(92vh-70px)]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={activeModalImage.url}
                 alt={activeModalImage.title}

@@ -105,13 +105,14 @@ export async function uploadScreenshotFile({
     });
 
     return screenshot;
-  } catch (dbError: any) {
+  } catch (dbError: unknown) {
     // Rollback uploaded file from storage if DB insertion fails
+    const errorMessage = dbError instanceof Error ? dbError.message : "Unknown database error";
     console.error("Database record creation failed, cleaning up uploaded file...", dbError);
     await supabase.storage.from(STORAGE_BUCKET).remove([storagePath]).catch((cleanupErr) => {
       console.error("Failed to clean up orphaned storage file:", cleanupErr);
     });
-    throw new Error(`Database error saving screenshot metadata: ${dbError.message}`);
+    throw new Error(`Database error saving screenshot metadata: ${errorMessage}`);
   }
 }
 

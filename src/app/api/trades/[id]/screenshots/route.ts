@@ -5,6 +5,7 @@ import {
   attachSignedUrlsToScreenshots,
   ScreenshotStage,
 } from "@/lib/supabase-admin";
+import { getErrorMessage } from "@/lib/trade-helpers";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
  * GET: Retrieve all screenshots for a trade with signed URLs
  */
 export async function GET(
-  req: Request,
+  _req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -22,11 +23,17 @@ export async function GET(
       orderBy: { createdAt: "asc" },
     });
 
-    const screenshotsWithUrls = await attachSignedUrlsToScreenshots(screenshots);
+    const screenshotsWithUrls = process.env.SUPABASE_SERVICE_ROLE_KEY
+      ? await attachSignedUrlsToScreenshots(screenshots)
+      : screenshots.map((s) => ({ ...s, signedUrl: null }));
+
     return NextResponse.json({ success: true, screenshots: screenshotsWithUrls });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Failed to fetch trade screenshots:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: getErrorMessage(error, "Failed to fetch screenshots") },
+      { status: 500 }
+    );
   }
 }
 
@@ -44,22 +51,27 @@ export async function POST(
     const resolvedParams = await params;
     const tradeId = resolvedParams.id;
 
-    // Verify trade exists
     const trade = await prisma.trade.findUnique({
       where: { id: tradeId },
       select: { id: true },
     });
 
     if (!trade) {
-      return NextResponse.json({ success: false, error: "Trade not found" }, { status: 404 });
+      return NextResponse.json(
+        { success: false, error: "Trade not found" },
+        { status: 404 }
+      );
     }
 
     const formData = await req.formData();
     const stage = ((formData.get("stage") as string) || "ENTRY").toUpperCase() as ScreenshotStage;
 
-    const files = formData.getAll("file") as File[];
-    if (!files || files.length === 0) {
-      return NextResponse.json({ success: false, error: "No image files provided." }, { status: 400 });
+    const files = formData.getAll("file").filter((item): item is File => item instanceof File);
+    if (files.length === 0) {
+      return NextResponse.json(
+        { success: false, error: "No image files provided." },
+        { status: 400 }
+      );
     }
 
     const uploadedRecords = [];
@@ -83,12 +95,11 @@ export async function POST(
       { success: true, screenshots: screenshotsWithUrls },
       { status: 201 }
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Failed to upload screenshot(s):", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Upload failed." },
+      { success: false, error: getErrorMessage(error, "Upload failed.") },
       { status: 500 }
     );
   }
 }
-

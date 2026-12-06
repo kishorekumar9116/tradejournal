@@ -1,61 +1,113 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { 
-  Target, 
-  CalendarDays, 
-  DollarSign, 
-  Plus, 
-  CheckCircle2, 
-  AlertTriangle, 
-  Clock, 
+import { useState, useEffect, useCallback } from "react";
+import {
+  Target,
+  CalendarDays,
+  DollarSign,
+  Plus,
+  CheckCircle2,
+  AlertTriangle,
+  Clock,
   Trash2,
-  TrendingUp
+  TrendingUp,
 } from "lucide-react";
+import { getErrorMessage } from "@/lib/trade-helpers";
+
+interface EnhancedGoal {
+  id: string;
+  targetProfit: number;
+  days: number;
+  startDate: string;
+  endDate: string;
+  isActive: boolean;
+  achievedProfit: number;
+  isDateCrossed: boolean;
+  isTargetMet: boolean;
+  status: "completed" | "expired" | "active" | "inactive";
+  daysPassed: number;
+  daysLeft: number;
+  progressPercent: number;
+}
 
 export default function GoalsPage() {
-  const [goals, setGoals] = useState<any[]>([]);
+  const [goals, setGoals] = useState<EnhancedGoal[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [formData, setFormData] = useState({
     targetProfit: "",
     days: "30",
     startDate: new Date().toISOString().split("T")[0],
   });
 
-  useEffect(() => {
-    fetchGoals();
+  const refreshGoals = useCallback(async () => {
+    const res = await fetch("/api/goals");
+    if (res.ok) {
+      const data = (await res.json()) as EnhancedGoal[];
+      setGoals(data);
+    }
   }, []);
 
-  const fetchGoals = async () => {
-    try {
-      const res = await fetch("/api/goals");
-      if (res.ok) {
-        const data = await res.json();
-        setGoals(data);
-      }
-    } catch (error) {
-      console.error("Failed to fetch goals", error);
-    }
-  };
+  useEffect(() => {
+    let active = true;
+    fetch("/api/goals")
+      .then((res) => (res.ok ? (res.json() as Promise<EnhancedGoal[]>) : null))
+      .then((data) => {
+        if (active && data) {
+          setGoals(data);
+        }
+      })
+      .catch((error: unknown) => {
+        console.error("Failed to fetch goals", error);
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
+    setFeedback(null);
     try {
       const res = await fetch("/api/goals", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
       });
-      if (res.ok) {
-        fetchGoals();
-        setFormData({ ...formData, targetProfit: "" });
-        alert("Goal created successfully!");
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to create goal.");
       }
-    } catch (error) {
-      alert("Failed to create goal.");
+      await refreshGoals();
+      setFormData((prev) => ({ ...prev, targetProfit: "" }));
+      setFeedback({ type: "success", text: "Goal created and set as active!" });
+    } catch (error: unknown) {
+      setFeedback({ type: "error", text: getErrorMessage(error, "Failed to create goal.") });
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleToggleActive = async (goal: EnhancedGoal) => {
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/goals", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: goal.id, isActive: !goal.isActive }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(data.error || "Failed to update goal.");
+      }
+      await refreshGoals();
+    } catch (error: unknown) {
+      setFeedback({ type: "error", text: getErrorMessage(error, "Failed to update goal.") });
     }
   };
 
@@ -66,12 +118,13 @@ export default function GoalsPage() {
         method: "DELETE",
       });
       if (res.ok) {
-        fetchGoals();
+        await refreshGoals();
       } else {
-        alert("Failed to delete goal");
+        setFeedback({ type: "error", text: "Failed to delete goal." });
       }
-    } catch (error) {
+    } catch (error: unknown) {
       console.error("Error deleting goal", error);
+      setFeedback({ type: "error", text: getErrorMessage(error, "Error deleting goal.") });
     }
   };
 
@@ -79,8 +132,29 @@ export default function GoalsPage() {
     <div className="max-w-7xl mx-auto pb-12">
       <div className="mb-8">
         <h1 className="text-3xl font-bold tracking-tight">Trading Goals</h1>
-        <p className="text-muted-foreground mt-1">Set, track, and review your profit targets over time.</p>
+        <p className="text-muted-foreground mt-1">
+          Set, track, and review your profit targets over time.
+        </p>
       </div>
+
+      {feedback && (
+        <div
+          className={`mb-6 p-4 rounded-xl border text-sm font-medium flex items-center justify-between ${
+            feedback.type === "success"
+              ? "bg-trade-green/10 border-trade-green/30 text-trade-green"
+              : "bg-trade-red/10 border-trade-red/30 text-trade-red"
+          }`}
+        >
+          <span>{feedback.text}</span>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            className="text-xs underline ml-4"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Set New Goal Card */}
@@ -103,6 +177,7 @@ export default function GoalsPage() {
                   <input
                     type="number"
                     step="any"
+                    min="1"
                     required
                     value={formData.targetProfit}
                     onChange={(e) => setFormData({ ...formData, targetProfit: e.target.value })}
@@ -155,29 +230,38 @@ export default function GoalsPage() {
         <div className="lg:col-span-2 space-y-6">
           <h2 className="text-xl font-bold mb-4">Goal History</h2>
 
-          {goals.length === 0 ? (
+          {isLoading ? (
+            <div className="border border-border rounded-2xl p-12 text-center bg-card/30">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto" />
+            </div>
+          ) : goals.length === 0 ? (
             <div className="border border-dashed border-border rounded-2xl p-12 text-center bg-card/30">
               <div className="w-16 h-16 bg-secondary/50 rounded-full flex items-center justify-center mx-auto mb-4">
                 <Target className="w-8 h-8 text-muted-foreground" />
               </div>
               <h3 className="text-xl font-semibold mb-2">No goals set</h3>
               <p className="text-muted-foreground max-w-md mx-auto">
-                Set a profit target to track your daily progress on the dashboard and stay accountable.
+                Set a profit target to track your daily progress on the dashboard and stay
+                accountable.
               </p>
             </div>
           ) : (
             <div className="space-y-5">
               {goals.map((goal) => {
                 const startDate = new Date(goal.startDate);
-                const endDate = new Date(goal.endDate || startDate.getTime() + goal.days * 24 * 60 * 60 * 1000);
-                const now = new Date();
-                const isDateCrossed = goal.isDateCrossed ?? (now.getTime() > endDate.getTime());
+                const endDate = new Date(
+                  goal.endDate || startDate.getTime() + goal.days * 24 * 60 * 60 * 1000
+                );
+                const isDateCrossed = goal.isDateCrossed;
                 const achievedProfit = goal.achievedProfit ?? 0;
                 const isCompleted = goal.status === "completed" || achievedProfit >= goal.targetProfit;
-                const isExpired = isDateCrossed && !isCompleted;
+                const isExpired = goal.status === "expired" || (isDateCrossed && !isCompleted);
                 const isActive = !isDateCrossed && !isCompleted && goal.isActive;
 
-                const progressPercent = Math.min(100, Math.max(0, (achievedProfit / goal.targetProfit) * 100));
+                const progressPercent =
+                  goal.targetProfit > 0
+                    ? Math.min(100, Math.max(0, (achievedProfit / goal.targetProfit) * 100))
+                    : 0;
 
                 return (
                   <div
@@ -212,24 +296,34 @@ export default function GoalsPage() {
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-secondary text-muted-foreground border border-border">
-                            PAST
+                            INACTIVE
                           </span>
                         )}
 
                         {isDateCrossed && (
-                          <span className="text-xs text-muted-foreground">
-                            (Target date passed)
-                          </span>
+                          <span className="text-xs text-muted-foreground">(Target date passed)</span>
                         )}
                       </div>
 
-                      <button
-                        onClick={() => handleDeleteGoal(goal.id)}
-                        className="text-muted-foreground hover:text-trade-red p-1.5 rounded-lg hover:bg-secondary/60 transition-colors"
-                        title="Delete Goal"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      <div className="flex items-center gap-2">
+                        {!isCompleted && !isExpired && (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleActive(goal)}
+                            className="text-xs font-medium px-2.5 py-1 rounded-lg border border-border hover:bg-secondary transition-colors"
+                          >
+                            {goal.isActive ? "Pause" : "Set Active"}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteGoal(goal.id)}
+                          className="text-muted-foreground hover:text-trade-red p-1.5 rounded-lg hover:bg-secondary/60 transition-colors"
+                          title="Delete Goal"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
 
                     {/* Expiration or Completion Banner */}
@@ -237,7 +331,9 @@ export default function GoalsPage() {
                       <div className="mb-4 p-3 rounded-xl bg-trade-red/10 border border-trade-red/20 flex items-center gap-2 text-trade-red text-sm font-medium">
                         <AlertTriangle className="w-4 h-4 shrink-0" />
                         <span>
-                          <strong>This goal is expired.</strong> The set goal date ({endDate.toLocaleDateString()}) has passed without reaching the profit target.
+                          <strong>This goal is expired.</strong> The set goal date (
+                          {endDate.toLocaleDateString()}) has passed without reaching the profit
+                          target.
                         </span>
                       </div>
                     )}
@@ -246,7 +342,8 @@ export default function GoalsPage() {
                       <div className="mb-4 p-3 rounded-xl bg-trade-green/10 border border-trade-green/20 flex items-center gap-2 text-trade-green text-sm font-medium">
                         <CheckCircle2 className="w-4 h-4 shrink-0" />
                         <span>
-                          <strong>This goal is completed!</strong> You successfully achieved your profit target of ${goal.targetProfit.toLocaleString()}!
+                          <strong>This goal is completed!</strong> You successfully achieved your
+                          profit target of ${goal.targetProfit.toLocaleString()}!
                         </span>
                       </div>
                     )}
@@ -255,20 +352,36 @@ export default function GoalsPage() {
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-5">
                       <div>
                         <p className="text-xs text-muted-foreground font-medium mb-1">Target Profit</p>
-                        <p className="text-2xl font-bold text-foreground">${goal.targetProfit.toLocaleString()}</p>
+                        <p className="text-2xl font-bold text-foreground">
+                          ${goal.targetProfit.toLocaleString()}
+                        </p>
                       </div>
 
                       <div>
-                        <p className="text-xs text-muted-foreground font-medium mb-1">Achieved Profit</p>
-                        <p className={`text-2xl font-bold ${achievedProfit >= 0 ? "text-trade-green" : "text-trade-red"}`}>
-                          ${achievedProfit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        <p className="text-xs text-muted-foreground font-medium mb-1">
+                          Achieved Profit
+                        </p>
+                        <p
+                          className={`text-2xl font-bold ${
+                            achievedProfit >= 0 ? "text-trade-green" : "text-trade-red"
+                          }`}
+                        >
+                          $
+                          {achievedProfit.toLocaleString(undefined, {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}
                         </p>
                       </div>
 
                       <div>
                         <p className="text-xs text-muted-foreground font-medium mb-1">Daily Target</p>
                         <p className="text-lg font-bold text-foreground">
-                          ${(goal.targetProfit / goal.days).toLocaleString(undefined, { maximumFractionDigits: 2 })}/day
+                          $
+                          {(goal.targetProfit / goal.days).toLocaleString(undefined, {
+                            maximumFractionDigits: 2,
+                          })}
+                          /day
                         </p>
                       </div>
 
@@ -289,7 +402,15 @@ export default function GoalsPage() {
                         <span className="text-muted-foreground flex items-center gap-1">
                           <TrendingUp className="w-3.5 h-3.5" /> Progress
                         </span>
-                        <span className={`font-bold ${isCompleted ? "text-trade-green" : isExpired ? "text-trade-red" : "text-primary"}`}>
+                        <span
+                          className={`font-bold ${
+                            isCompleted
+                              ? "text-trade-green"
+                              : isExpired
+                              ? "text-trade-red"
+                              : "text-primary"
+                          }`}
+                        >
                           {progressPercent.toFixed(1)}%
                         </span>
                       </div>

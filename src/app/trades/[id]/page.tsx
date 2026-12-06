@@ -12,11 +12,16 @@ import {
   TrendingUp,
   NotebookPen,
   Edit,
+  Star,
 } from "lucide-react";
 import { format } from "date-fns";
-import { TradeScreenshotsView } from "@/components/trades/TradeScreenshotsView";
+import {
+  TradeScreenshotsView,
+  TradeScreenshotItem,
+} from "@/components/trades/TradeScreenshotsView";
 import { DeleteTradeButton } from "@/components/trades/DeleteTradeButton";
 import { attachSignedUrlsToScreenshots } from "@/lib/supabase-admin";
+import { formatCurrency, formatRiskReward } from "@/lib/trade-helpers";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +44,10 @@ export default async function TradeDetailPage({
     notFound();
   }
 
-  let tradeScreenshots = trade.tradeScreenshots || [];
+  let tradeScreenshots: TradeScreenshotItem[] = (trade.tradeScreenshots || []).map((s) => ({
+    ...s,
+    signedUrl: null,
+  }));
   if (process.env.SUPABASE_SERVICE_ROLE_KEY && tradeScreenshots.length > 0) {
     tradeScreenshots = await attachSignedUrlsToScreenshots(tradeScreenshots);
   }
@@ -47,11 +55,24 @@ export default async function TradeDetailPage({
   const isWin = trade.status === "Win";
   const isLoss = trade.status === "Loss";
   const isBuy = trade.tradeType === "Buy";
+  const displayProfit =
+    trade.profit !== null && trade.profit !== undefined
+      ? isLoss
+        ? -Math.abs(Number(trade.profit))
+        : Number(trade.profit)
+      : null;
+
+  const tagList = trade.tags
+    ? trade.tags
+        .split(",")
+        .map((t) => t.trim())
+        .filter(Boolean)
+    : [];
 
   return (
     <div className="max-w-5xl mx-auto pb-12">
       {/* Header */}
-      <div className="mb-8 flex items-center justify-between">
+      <div className="mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <Link
             href="/trades"
@@ -60,7 +81,7 @@ export default async function TradeDetailPage({
             <ArrowLeft className="w-5 h-5" />
           </Link>
           <div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <h1 className="text-3xl font-bold tracking-tight">{trade.pair}</h1>
               <span
                 className={`px-3 py-1 rounded-full text-xs font-bold ${
@@ -82,15 +103,29 @@ export default async function TradeDetailPage({
               >
                 {trade.tradeType}
               </span>
+              {trade.market && (
+                <span className="px-2.5 py-1 rounded-full text-xs font-medium bg-secondary text-muted-foreground border border-border">
+                  {trade.market}
+                </span>
+              )}
             </div>
-            <p className="text-muted-foreground mt-1 flex items-center gap-2">
+            <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-2 text-sm">
               <Calendar className="w-4 h-4" />
-              {format(new Date(trade.date), "EEEE, MMMM do, yyyy")}
+              {format(new Date(trade.date), "EEEE, MMMM do, yyyy 'at' HH:mm")}
               {trade.session && (
                 <>
                   <span className="text-border">•</span>
                   <Clock className="w-4 h-4" />
                   {trade.session} Session
+                </>
+              )}
+              {trade.broker && (
+                <>
+                  <span className="text-border">•</span>
+                  <span>
+                    {trade.broker}
+                    {trade.accountType ? ` (${trade.accountType})` : ""}
+                  </span>
                 </>
               )}
             </p>
@@ -120,13 +155,7 @@ export default async function TradeDetailPage({
               isWin ? "text-trade-green" : isLoss ? "text-trade-red" : ""
             }`}
           >
-            {trade.profit !== null
-              ? isLoss
-                ? `-$${Math.abs(Number(trade.profit)).toFixed(2)}`
-                : Number(trade.profit) >= 0
-                ? `+$${Number(trade.profit).toFixed(2)}`
-                : `-$${Math.abs(Number(trade.profit)).toFixed(2)}`
-              : "—"}
+            {formatCurrency(displayProfit)}
           </div>
         </div>
         <div className="bg-card border border-border rounded-xl p-4">
@@ -135,10 +164,10 @@ export default async function TradeDetailPage({
             <span className="text-sm font-medium">Risk / Reward</span>
           </div>
           <div className="text-2xl font-bold">
-            {trade.actualRr
-              ? `1:${Math.round(Number(trade.actualRr))}`
-              : trade.expectedRr
-              ? `1:${Math.round(Number(trade.expectedRr))} (Exp)`
+            {trade.actualRr !== null && trade.actualRr !== undefined
+              ? formatRiskReward(trade.actualRr)
+              : trade.expectedRr !== null && trade.expectedRr !== undefined
+              ? `${formatRiskReward(trade.expectedRr)} (Exp)`
               : "—"}
           </div>
         </div>
@@ -155,7 +184,9 @@ export default async function TradeDetailPage({
             <span className="text-sm font-medium">Confidence</span>
           </div>
           <div className="text-2xl font-bold">
-            {trade.confidence ? `${trade.confidence}%` : "—"}
+            {trade.confidence !== null && trade.confidence !== undefined
+              ? `${trade.confidence}%`
+              : "—"}
           </div>
         </div>
       </div>
@@ -183,17 +214,33 @@ export default async function TradeDetailPage({
               </div>
               <div>
                 <p className="text-sm text-muted-foreground mb-1">Exit Price</p>
-                <p className="font-semibold">{trade.exitPrice || "—"}</p>
+                <p className="font-semibold">{trade.exitPrice ?? "—"}</p>
               </div>
               <div>
                 <p className="text-sm text-muted-foreground mb-1">Lot Size / Position</p>
-                <p className="font-semibold">{trade.lotSize || trade.positionSize || "—"}</p>
+                <p className="font-semibold">{trade.lotSize ?? trade.positionSize ?? "—"}</p>
               </div>
               <div>
                 <p className="text-sm text-muted-foreground mb-1">Duration</p>
                 <p className="font-semibold">
                   {trade.tradeDuration ? `${trade.tradeDuration} mins` : "—"}
                 </p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground mb-1">Risk %</p>
+                <p className="font-semibold">
+                  {trade.riskPercent !== null && trade.riskPercent !== undefined
+                    ? `${trade.riskPercent}%`
+                    : "—"}
+                </p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground mb-1">Market Condition</p>
+                <p className="font-semibold">{trade.marketCondition || "—"}</p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground mb-1">Fundamental Bias</p>
+                <p className="font-semibold">{trade.fundamentalBias || "—"}</p>
               </div>
             </div>
           </section>
@@ -202,7 +249,7 @@ export default async function TradeDetailPage({
           <section className="bg-card border border-border rounded-2xl p-6">
             <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
               <NotebookPen className="w-5 h-5 text-primary" />
-              Setup & Analysis
+              Setup &amp; Analysis
             </h3>
             <div className="space-y-6">
               {trade.setupNotes && (
@@ -221,6 +268,14 @@ export default async function TradeDetailPage({
                   <p className="whitespace-pre-wrap">{trade.technicalNotes}</p>
                 </div>
               )}
+              {trade.fundamentalNotes && (
+                <div>
+                  <h4 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-2">
+                    Fundamental Notes
+                  </h4>
+                  <p className="whitespace-pre-wrap">{trade.fundamentalNotes}</p>
+                </div>
+              )}
               {trade.managementNotes && (
                 <div>
                   <h4 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-2">
@@ -229,8 +284,26 @@ export default async function TradeDetailPage({
                   <p className="whitespace-pre-wrap">{trade.managementNotes}</p>
                 </div>
               )}
-              {!trade.setupNotes && !trade.technicalNotes && !trade.managementNotes && (
-                <p className="text-muted-foreground italic">No notes were recorded for this trade.</p>
+              {!trade.setupNotes &&
+                !trade.technicalNotes &&
+                !trade.fundamentalNotes &&
+                !trade.managementNotes && (
+                  <p className="text-muted-foreground italic">
+                    No notes were recorded for this trade.
+                  </p>
+                )}
+
+              {tagList.length > 0 && (
+                <div className="pt-4 border-t border-border flex flex-wrap gap-2">
+                  {tagList.map((tag) => (
+                    <span
+                      key={tag}
+                      className="px-2.5 py-1 rounded-full text-xs font-medium bg-secondary text-foreground border border-border"
+                    >
+                      #{tag}
+                    </span>
+                  ))}
+                </div>
               )}
             </div>
           </section>
@@ -247,7 +320,23 @@ export default async function TradeDetailPage({
         <div className="space-y-8">
           {/* Psychology */}
           <section className="bg-card border border-border rounded-2xl p-6">
-            <h3 className="text-lg font-bold mb-4">Psychology</h3>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-bold">Psychology</h3>
+              {trade.rating ? (
+                <div className="flex items-center gap-1">
+                  {[1, 2, 3, 4, 5].map((s) => (
+                    <Star
+                      key={s}
+                      className={`w-3.5 h-3.5 ${
+                        s <= (trade.rating || 0)
+                          ? "fill-primary text-primary"
+                          : "text-muted-foreground/40"
+                      }`}
+                    />
+                  ))}
+                </div>
+              ) : null}
+            </div>
             <div className="space-y-4">
               <div>
                 <div className="flex justify-between mb-1">
@@ -273,6 +362,28 @@ export default async function TradeDetailPage({
                   ></div>
                 </div>
               </div>
+              {(trade.psychologyBefore || trade.psychologyDuring || trade.psychologyAfter) && (
+                <div className="pt-3 border-t border-border space-y-2 text-xs">
+                  {trade.psychologyBefore && (
+                    <div>
+                      <span className="text-muted-foreground">Before: </span>
+                      <span className="font-medium">{trade.psychologyBefore}</span>
+                    </div>
+                  )}
+                  {trade.psychologyDuring && (
+                    <div>
+                      <span className="text-muted-foreground">During: </span>
+                      <span className="font-medium">{trade.psychologyDuring}</span>
+                    </div>
+                  )}
+                  {trade.psychologyAfter && (
+                    <div>
+                      <span className="text-muted-foreground">After: </span>
+                      <span className="font-medium">{trade.psychologyAfter}</span>
+                    </div>
+                  )}
+                </div>
+              )}
               <div className="pt-4 border-t border-border">
                 <div className="flex items-center gap-2">
                   <div
@@ -291,7 +402,7 @@ export default async function TradeDetailPage({
           {/* Screenshots Display */}
           <TradeScreenshotsView
             tradeId={trade.id}
-            initialScreenshots={tradeScreenshots as any}
+            initialScreenshots={tradeScreenshots}
             legacyScreenshotsJson={trade.screenshots}
           />
         </div>

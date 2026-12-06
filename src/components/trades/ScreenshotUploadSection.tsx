@@ -8,7 +8,6 @@ import {
   AlertCircle,
   Eye,
   Plus,
-  FileCheck,
 } from "lucide-react";
 
 export interface SelectedScreenshotFile {
@@ -186,6 +185,7 @@ export function ScreenshotUploadSection({
             >
               {/* Thumbnail */}
               <div className="relative aspect-video w-full bg-black/40 overflow-hidden flex items-center justify-center">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={item.previewUrl}
                   alt={item.file.name}
@@ -286,6 +286,7 @@ export function ScreenshotUploadSection({
               </button>
             </div>
             <div className="p-4 flex items-center justify-center bg-black/60 max-h-[80vh] overflow-auto">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={previewModalUrl}
                 alt="Enlarged preview"

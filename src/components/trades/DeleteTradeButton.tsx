@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { getErrorMessage } from "@/lib/trade-helpers";
 
 export function DeleteTradeButton({ tradeId, pair }: { tradeId: string; pair: string }) {
   const [isDeleting, setIsDeleting] = useState(false);
@@ -24,14 +25,14 @@ export function DeleteTradeButton({ tradeId, pair }: { tradeId: string; pair: st
       });
 
       if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(data.error || "Failed to delete trade");
       }
 
       router.push("/trades");
       router.refresh();
-    } catch (err: any) {
-      alert(err.message || "Failed to delete trade");
+    } catch (err: unknown) {
+      alert(getErrorMessage(err, "Failed to delete trade"));
       setIsDeleting(false);
     }
   };
@@ -49,4 +50,3 @@ export function DeleteTradeButton({ tradeId, pair }: { tradeId: string; pair: st
     </button>
   );
 }
-
