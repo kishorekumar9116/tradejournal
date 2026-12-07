@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import {
   deleteTradeAndAllScreenshots,
   attachSignedUrlsToScreenshots,
+  hasSupabaseAdminConfig,
 } from "@/lib/supabase-admin";
 import {
   getErrorMessage,
@@ -34,7 +35,7 @@ export async function GET(
     let tradeScreenshots: Array<
       (typeof trade.tradeScreenshots)[number] & { signedUrl?: string | null }
     > = trade.tradeScreenshots || [];
-    if (process.env.SUPABASE_SERVICE_ROLE_KEY && tradeScreenshots.length > 0) {
+    if (hasSupabaseAdminConfig() && tradeScreenshots.length > 0) {
       tradeScreenshots = await attachSignedUrlsToScreenshots(tradeScreenshots);
     }
 
@@ -93,7 +94,7 @@ export async function PUT(
     let tradeScreenshots: Array<
       (typeof trade.tradeScreenshots)[number] & { signedUrl?: string | null }
     > = trade.tradeScreenshots || [];
-    if (process.env.SUPABASE_SERVICE_ROLE_KEY && tradeScreenshots.length > 0) {
+    if (hasSupabaseAdminConfig() && tradeScreenshots.length > 0) {
       tradeScreenshots = await attachSignedUrlsToScreenshots(tradeScreenshots);
     }
 
@@ -128,7 +129,7 @@ export async function DELETE(
       );
     }
 
-    if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    if (hasSupabaseAdminConfig()) {
       await deleteTradeAndAllScreenshots(resolvedParams.id);
     } else {
       await prisma.trade.delete({ where: { id: resolvedParams.id } });

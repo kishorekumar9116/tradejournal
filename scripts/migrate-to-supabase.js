@@ -1,6 +1,6 @@
 require('dotenv').config();
 const path = require('path');
-const Database = require(path.join(process.cwd(), 'node_modules', 'better-sqlite3'));
+const { DatabaseSync } = require('node:sqlite');
 const { PrismaClient } = require('@prisma/client');
 
 async function migrate() {
@@ -10,7 +10,7 @@ async function migrate() {
   const sqliteDbPath = path.join(process.cwd(), 'prisma', 'dev.db');
   console.log(`📖 Reading authoritative SQLite database: ${sqliteDbPath}`);
   
-  const sqliteDb = new Database(sqliteDbPath, { readonly: true });
+  const sqliteDb = new DatabaseSync(sqliteDbPath, { readOnly: true });
   const prisma = new PrismaClient();
 
   try {

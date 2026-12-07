@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import {
   uploadScreenshotFile,
   attachSignedUrlsToScreenshots,
+  hasSupabaseAdminConfig,
   ScreenshotStage,
 } from "@/lib/supabase-admin";
 import { getErrorMessage } from "@/lib/trade-helpers";
@@ -23,7 +24,7 @@ export async function GET(
       orderBy: { createdAt: "asc" },
     });
 
-    const screenshotsWithUrls = process.env.SUPABASE_SERVICE_ROLE_KEY
+    const screenshotsWithUrls = hasSupabaseAdminConfig()
       ? await attachSignedUrlsToScreenshots(screenshots)
       : screenshots.map((s) => ({ ...s, signedUrl: null }));
 

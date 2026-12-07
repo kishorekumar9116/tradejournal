@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import { TradeForm, TradeFormValues } from "@/components/trades/TradeForm";
 import { TradeScreenshotItem } from "@/components/trades/TradeScreenshotsView";
-import { attachSignedUrlsToScreenshots } from "@/lib/supabase-admin";
+import { attachSignedUrlsToScreenshots, hasSupabaseAdminConfig } from "@/lib/supabase-admin";
 import { formatLocalDateInput, formatLocalTimeInput } from "@/lib/trade-helpers";
 
 export const dynamic = "force-dynamic";
@@ -31,7 +31,7 @@ export default async function EditTradePage({
     signedUrl: null,
   }));
 
-  if (process.env.SUPABASE_SERVICE_ROLE_KEY && tradeScreenshots.length > 0) {
+  if (hasSupabaseAdminConfig() && tradeScreenshots.length > 0) {
     tradeScreenshots = await attachSignedUrlsToScreenshots(tradeScreenshots);
   }
 

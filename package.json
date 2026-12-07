@@ -13,7 +13,6 @@
     "@hookform/resolvers": "^5.6.0",
     "@prisma/client": "6.4.1",
     "@supabase/supabase-js": "^2.111.0",
-    "better-sqlite3": "^13.0.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
@@ -40,5 +39,13 @@
     "eslint-config-next": "16.2.12",
     "tailwindcss": "^4",
     "typescript": "^5"
+  },
+  "allowScripts": {
+    "@prisma/client@6.4.1": true,
+    "@prisma/engines@6.4.1": true,
+    "esbuild@0.28.1": true,
+    "prisma@6.4.1": true,
+    "sharp@0.34.5": true,
+    "unrs-resolver@1.12.2": true
   }
 }
