@@ -6,7 +6,7 @@ import {
   hasSupabaseAdminConfig,
   ScreenshotStage,
 } from "@/lib/supabase-admin";
-import { getErrorMessage } from "@/lib/trade-helpers";
+import { getSafeApiError } from "@/lib/trade-helpers";
 
 export const dynamic = "force-dynamic";
 
@@ -31,10 +31,8 @@ export async function GET(
     return NextResponse.json({ success: true, screenshots: screenshotsWithUrls });
   } catch (error: unknown) {
     console.error("Failed to fetch trade screenshots:", error);
-    return NextResponse.json(
-      { success: false, error: getErrorMessage(error, "Failed to fetch screenshots") },
-      { status: 500 }
-    );
+    const safe = getSafeApiError(error, "Failed to fetch screenshots");
+    return NextResponse.json({ success: false, error: safe.message }, { status: safe.status });
   }
 }
 
@@ -98,9 +96,15 @@ export async function POST(
     );
   } catch (error: unknown) {
     console.error("Failed to upload screenshot(s):", error);
+    const safe = getSafeApiError(error, "Upload failed.");
+    const isValidation =
+      error instanceof Error &&
+      (error.message.includes("Invalid image format") ||
+        error.message.includes("exceeds the 5 MB") ||
+        error.message.includes("Invalid stage"));
     return NextResponse.json(
-      { success: false, error: getErrorMessage(error, "Upload failed.") },
-      { status: 500 }
+      { success: false, error: isValidation ? error.message : safe.message },
+      { status: isValidation ? 400 : safe.status }
     );
   }
 }

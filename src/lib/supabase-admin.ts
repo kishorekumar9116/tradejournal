@@ -1,9 +1,9 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
-import { prisma } from "@/lib/prisma";
+import { prisma, normalizeEnvValue } from "@/lib/prisma";
 import crypto from "crypto";
 
 export const STORAGE_BUCKET =
-  process.env.SUPABASE_STORAGE_BUCKET?.trim() || "trade-screenshot images";
+  normalizeEnvValue(process.env.SUPABASE_STORAGE_BUCKET) || "trade-screenshot images";
 export const ALLOWED_MIME_TYPES = ["image/jpeg", "image/png", "image/webp", "image/jpg"];
 export const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 
@@ -12,18 +12,20 @@ export type ScreenshotStage = "ENTRY" | "DURING" | "EXIT";
 let supabaseAdminClient: SupabaseClient | null = null;
 
 export function hasSupabaseAdminConfig(): boolean {
-  return Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL &&
-      (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY)
+  const url = normalizeEnvValue(process.env.NEXT_PUBLIC_SUPABASE_URL);
+  const key = normalizeEnvValue(
+    process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY
   );
+  return Boolean(url && key);
 }
 
 export function getSupabaseAdmin(): SupabaseClient {
   if (supabaseAdminClient) return supabaseAdminClient;
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceRoleKey =
-    process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
+  const supabaseUrl = normalizeEnvValue(process.env.NEXT_PUBLIC_SUPABASE_URL);
+  const serviceRoleKey = normalizeEnvValue(
+    process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY
+  );
 
   if (!supabaseUrl || !serviceRoleKey) {
     throw new Error(

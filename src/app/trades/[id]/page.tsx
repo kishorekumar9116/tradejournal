@@ -1,4 +1,5 @@
-import { prisma } from "@/lib/prisma";
+import { fetchTradeByIdSafe } from "@/lib/server-queries";
+import { DatabaseErrorState } from "@/components/ui/DatabaseErrorState";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import {
@@ -31,15 +32,19 @@ export default async function TradeDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const resolvedParams = await params;
-  const trade = await prisma.trade.findUnique({
-    where: { id: resolvedParams.id },
-    include: {
-      tradeScreenshots: {
-        orderBy: { createdAt: "asc" },
-      },
-    },
-  });
+  const result = await fetchTradeByIdSafe(resolvedParams.id);
 
+  if (!result.ok) {
+    return (
+      <DatabaseErrorState
+        title="Unable to Load Trade"
+        message={result.errorMessage}
+        retryHref={`/trades/${resolvedParams.id}`}
+      />
+    );
+  }
+
+  const trade = result.data;
   if (!trade) {
     notFound();
   }

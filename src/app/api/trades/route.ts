@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import {
   getErrorMessage,
+  getSafeApiError,
   normalizeTradePayload,
   TradePayloadInput,
 } from "@/lib/trade-helpers";
@@ -51,9 +52,10 @@ export async function GET(req: Request) {
     return NextResponse.json({ success: true, trades });
   } catch (error: unknown) {
     console.error("Failed to fetch trades:", error);
+    const safe = getSafeApiError(error, "Failed to fetch trades");
     return NextResponse.json(
-      { success: false, error: getErrorMessage(error, "Failed to fetch trades") },
-      { status: 500 }
+      { success: false, error: safe.message },
+      { status: safe.status }
     );
   }
 }
@@ -78,9 +80,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: true, trade }, { status: 201 });
   } catch (error: unknown) {
     console.error("Failed to save trade:", error);
+    const safe = getSafeApiError(error, "Failed to save trade");
     return NextResponse.json(
-      { success: false, error: getErrorMessage(error, "Failed to save trade") },
-      { status: 500 }
+      { success: false, error: safe.message },
+      { status: safe.status }
     );
   }
 }

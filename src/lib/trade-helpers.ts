@@ -1,3 +1,5 @@
+import { validateDatabaseConfig } from "@/lib/prisma";
+
 export interface TradePayloadInput {
   date?: unknown;
   session?: unknown;
@@ -49,6 +51,44 @@ export function getErrorMessage(error: unknown, fallback = "An unexpected error 
   if (error instanceof Error && error.message) return error.message;
   if (typeof error === "string" && error.trim()) return error;
   return fallback;
+}
+
+export function getSafeApiError(
+  error: unknown,
+  fallback = "An unexpected server error occurred"
+): { message: string; status: number } {
+  const errObj = error as { name?: string; code?: string; message?: string } | null;
+  const name = errObj?.name || "";
+  const code = errObj?.code || "";
+  const rawMessage = errObj?.message || "";
+
+  if (code === "P2025") {
+    return { message: "Requested record was not found.", status: 404 };
+  }
+  if (code === "P2002" || code === "P2003") {
+    return { message: "Invalid or conflicting record reference.", status: 400 };
+  }
+  const dbCheck = validateDatabaseConfig();
+  if (!dbCheck.ok) {
+    return {
+      message: dbCheck.reason || "Database configuration is missing or invalid.",
+      status: 503,
+    };
+  }
+
+  if (
+    name.startsWith("PrismaClient") ||
+    rawMessage.includes("schema.prisma") ||
+    rawMessage.includes("DATABASE_URL") ||
+    rawMessage.includes("prisma.")
+  ) {
+    return {
+      message: "Database service is temporarily unavailable. Check server database configuration.",
+      status: 503,
+    };
+  }
+
+  return { message: fallback, status: 500 };
 }
 
 /**

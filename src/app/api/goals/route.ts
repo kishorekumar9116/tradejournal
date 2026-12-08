@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getErrorMessage } from "@/lib/trade-helpers";
+import { getSafeApiError } from "@/lib/trade-helpers";
 
 export const dynamic = "force-dynamic";
 
@@ -67,10 +67,8 @@ export async function GET() {
     return NextResponse.json(enhancedGoals);
   } catch (error: unknown) {
     console.error("Failed to fetch goals:", error);
-    return NextResponse.json(
-      { error: getErrorMessage(error, "Failed to fetch goals") },
-      { status: 500 }
-    );
+    const safe = getSafeApiError(error, "Failed to fetch goals");
+    return NextResponse.json({ error: safe.message }, { status: safe.status });
   }
 }
 
@@ -124,10 +122,8 @@ export async function POST(request: Request) {
     return NextResponse.json(newGoal, { status: 201 });
   } catch (error: unknown) {
     console.error("Failed to create goal:", error);
-    return NextResponse.json(
-      { error: getErrorMessage(error, "Failed to create goal") },
-      { status: 500 }
-    );
+    const safe = getSafeApiError(error, "Failed to create goal");
+    return NextResponse.json({ error: safe.message }, { status: safe.status });
   }
 }
 
@@ -153,10 +149,8 @@ export async function PATCH(request: Request) {
     return NextResponse.json(updated);
   } catch (error: unknown) {
     console.error("Failed to update goal:", error);
-    return NextResponse.json(
-      { error: getErrorMessage(error, "Failed to update goal") },
-      { status: 500 }
-    );
+    const safe = getSafeApiError(error, "Failed to update goal");
+    return NextResponse.json({ error: safe.message }, { status: safe.status });
   }
 }
 
@@ -171,9 +165,7 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
     console.error("Failed to delete goal:", error);
-    return NextResponse.json(
-      { error: getErrorMessage(error, "Failed to delete goal") },
-      { status: 500 }
-    );
+    const safe = getSafeApiError(error, "Failed to delete goal");
+    return NextResponse.json({ error: safe.message }, { status: safe.status });
   }
 }

@@ -42,24 +42,63 @@ export default function GoalsPage() {
   });
 
   const refreshGoals = useCallback(async () => {
-    const res = await fetch("/api/goals");
-    if (res.ok) {
-      const data = (await res.json()) as EnhancedGoal[];
-      setGoals(data);
+    try {
+      const res = await fetch("/api/goals");
+      const data = (await res.json().catch(() => null)) as
+        | EnhancedGoal[]
+        | { error?: string }
+        | null;
+      if (!res.ok) {
+        const msg =
+          data && !Array.isArray(data) && data.error
+            ? data.error
+            : "Failed to load goals from the database.";
+        setFeedback({ type: "error", text: msg });
+        return;
+      }
+      if (Array.isArray(data)) {
+        setGoals(data);
+      }
+    } catch (error: unknown) {
+      setFeedback({
+        type: "error",
+        text: getErrorMessage(error, "Failed to load goals from the database."),
+      });
     }
   }, []);
 
   useEffect(() => {
     let active = true;
     fetch("/api/goals")
-      .then((res) => (res.ok ? (res.json() as Promise<EnhancedGoal[]>) : null))
-      .then((data) => {
-        if (active && data) {
+      .then(async (res) => {
+        const data = (await res.json().catch(() => null)) as
+          | EnhancedGoal[]
+          | { error?: string }
+          | null;
+        return { ok: res.ok, data };
+      })
+      .then(({ ok, data }) => {
+        if (!active) return;
+        if (!ok) {
+          const msg =
+            data && !Array.isArray(data) && data.error
+              ? data.error
+              : "Failed to load goals from the database.";
+          setFeedback({ type: "error", text: msg });
+          return;
+        }
+        if (Array.isArray(data)) {
           setGoals(data);
         }
       })
       .catch((error: unknown) => {
         console.error("Failed to fetch goals", error);
+        if (active) {
+          setFeedback({
+            type: "error",
+            text: getErrorMessage(error, "Failed to load goals from the database."),
+          });
+        }
       })
       .finally(() => {
         if (active) setIsLoading(false);

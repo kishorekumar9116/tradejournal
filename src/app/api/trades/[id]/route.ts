@@ -7,6 +7,7 @@ import {
 } from "@/lib/supabase-admin";
 import {
   getErrorMessage,
+  getSafeApiError,
   normalizeTradePayload,
   TradePayloadInput,
 } from "@/lib/trade-helpers";
@@ -44,10 +45,9 @@ export async function GET(
       tradeScreenshots,
     });
   } catch (error: unknown) {
-    return NextResponse.json(
-      { error: getErrorMessage(error, "Failed to fetch trade") },
-      { status: 500 }
-    );
+    console.error("Failed to fetch trade:", error);
+    const safe = getSafeApiError(error, "Failed to fetch trade");
+    return NextResponse.json({ error: safe.message }, { status: safe.status });
   }
 }
 
@@ -104,9 +104,10 @@ export async function PUT(
     );
   } catch (error: unknown) {
     console.error("Failed to update trade:", error);
+    const safe = getSafeApiError(error, "Failed to update trade");
     return NextResponse.json(
-      { success: false, error: getErrorMessage(error, "Failed to update trade") },
-      { status: 500 }
+      { success: false, error: safe.message },
+      { status: safe.status }
     );
   }
 }
@@ -138,9 +139,10 @@ export async function DELETE(
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (error: unknown) {
     console.error("Failed to delete trade:", error);
+    const safe = getSafeApiError(error, "Failed to delete trade");
     return NextResponse.json(
-      { success: false, error: getErrorMessage(error, "Failed to delete trade") },
-      { status: 500 }
+      { success: false, error: safe.message },
+      { status: safe.status }
     );
   }
 }

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { uploadScreenshotFile, ScreenshotStage } from "@/lib/supabase-admin";
-import { getErrorMessage } from "@/lib/trade-helpers";
+import { getSafeApiError } from "@/lib/trade-helpers";
 
 export const dynamic = "force-dynamic";
 
@@ -46,9 +46,7 @@ export async function POST(req: Request) {
     );
   } catch (error: unknown) {
     console.error("Upload error:", error);
-    return NextResponse.json(
-      { error: getErrorMessage(error, "Internal upload error") },
-      { status: 500 }
-    );
+    const safe = getSafeApiError(error, "Internal upload error");
+    return NextResponse.json({ error: safe.message }, { status: safe.status });
   }
 }

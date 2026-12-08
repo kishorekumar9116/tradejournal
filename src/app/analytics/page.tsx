@@ -1,5 +1,6 @@
-import { prisma } from "@/lib/prisma";
+import { fetchTradesSafe } from "@/lib/server-queries";
 import { DashboardCharts } from "@/components/ui/DashboardCharts";
+import { DatabaseErrorState } from "@/components/ui/DatabaseErrorState";
 import {
   Activity,
   TrendingUp,
@@ -15,7 +16,18 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function AnalyticsPage() {
-  const trades = await prisma.trade.findMany();
+  const result = await fetchTradesSafe(false);
+  if (!result.ok) {
+    return (
+      <DatabaseErrorState
+        title="Unable to Load Analytics"
+        message={result.errorMessage}
+        retryHref="/analytics"
+      />
+    );
+  }
+
+  const trades = result.data;
   const totalTrades = trades.length;
 
   if (totalTrades === 0) {

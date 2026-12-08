@@ -1,5 +1,6 @@
-import { prisma } from "@/lib/prisma";
+import { fetchDashboardDataSafe } from "@/lib/server-queries";
 import { DashboardCharts } from "@/components/ui/DashboardCharts";
+import { DatabaseErrorState } from "@/components/ui/DatabaseErrorState";
 import { TradeCard } from "@/components/ui/TradeCard";
 import { ArrowUpRight, ArrowDownRight, Activity, Target, DollarSign, ArrowRight } from "lucide-react";
 import Link from "next/link";
@@ -7,14 +8,18 @@ import Link from "next/link";
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
-  const trades = await prisma.trade.findMany({
-    orderBy: { date: "desc" },
-  });
+  const result = await fetchDashboardDataSafe();
+  if (!result.ok) {
+    return (
+      <DatabaseErrorState
+        title="Unable to Load Dashboard"
+        message={result.errorMessage}
+        retryHref="/"
+      />
+    );
+  }
 
-  const activeGoal = await prisma.goal.findFirst({
-    where: { isActive: true },
-    orderBy: { createdAt: "desc" },
-  });
+  const { trades, activeGoal } = result.data;
 
   let goalProgress = null;
   if (activeGoal) {

@@ -1,5 +1,6 @@
-import { prisma } from "@/lib/prisma";
+import { fetchTradesSafe } from "@/lib/server-queries";
 import { JournalClient } from "@/components/ui/JournalClient";
+import { DatabaseErrorState } from "@/components/ui/DatabaseErrorState";
 
 export const dynamic = "force-dynamic";
 
@@ -9,12 +10,18 @@ export default async function TradesPage({
   searchParams: Promise<{ q?: string }>;
 }) {
   const resolvedSearchParams = await searchParams;
-  const trades = await prisma.trade.findMany({
-    orderBy: {
-      date: "desc",
-    },
-  });
+  const result = await fetchTradesSafe(true);
+
+  if (!result.ok) {
+    return (
+      <DatabaseErrorState
+        title="Unable to Load Trading Journal"
+        message={result.errorMessage}
+        retryHref="/trades"
+      />
+    );
+  }
 
   const query = resolvedSearchParams.q || "";
-  return <JournalClient key={query} initialTrades={trades} initialQuery={query} />;
+  return <JournalClient key={query} initialTrades={result.data} initialQuery={query} />;
 }

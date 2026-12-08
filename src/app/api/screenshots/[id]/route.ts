@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { deleteTradeScreenshot } from "@/lib/supabase-admin";
-import { getErrorMessage } from "@/lib/trade-helpers";
+import { getSafeApiError } from "@/lib/trade-helpers";
 
 export const dynamic = "force-dynamic";
 
@@ -14,8 +14,10 @@ export async function DELETE(
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (error: unknown) {
     console.error("Failed to delete screenshot:", error);
-    const message = getErrorMessage(error, "Failed to delete screenshot");
-    const status = message.toLowerCase().includes("not found") ? 404 : 500;
-    return NextResponse.json({ success: false, error: message }, { status });
+    if (error instanceof Error && error.message === "Screenshot not found.") {
+      return NextResponse.json({ success: false, error: error.message }, { status: 404 });
+    }
+    const safe = getSafeApiError(error, "Failed to delete screenshot");
+    return NextResponse.json({ success: false, error: safe.message }, { status: safe.status });
   }
 }
