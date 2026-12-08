@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { uploadScreenshotFile, ScreenshotStage } from "@/lib/supabase-admin";
+import { ScreenshotStage, uploadScreenshotFile } from "@/lib/supabase/admin";
 import { getSafeApiError } from "@/lib/trade-helpers";
 
 export const dynamic = "force-dynamic";

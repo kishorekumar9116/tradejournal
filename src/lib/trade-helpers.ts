@@ -1,4 +1,4 @@
-import { validateDatabaseConfig } from "@/lib/prisma";
+import { validateSupabaseServerConfig } from "@/lib/supabase/env";
 
 export interface TradePayloadInput {
   date?: unknown;
@@ -58,37 +58,43 @@ export function getSafeApiError(
   fallback = "An unexpected server error occurred"
 ): { message: string; status: number } {
   const errObj = error as { name?: string; code?: string; message?: string } | null;
-  const name = errObj?.name || "";
   const code = errObj?.code || "";
   const rawMessage = errObj?.message || "";
 
-  if (code === "P2025") {
+  if (code === "PGRST116") {
     return { message: "Requested record was not found.", status: 404 };
   }
-  if (code === "P2002" || code === "P2003") {
-    return { message: "Invalid or conflicting record reference.", status: 400 };
+  if (code === "23505") {
+    return { message: "A record with these details already exists.", status: 409 };
   }
-  const dbCheck = validateDatabaseConfig();
-  if (!dbCheck.ok) {
+  if (code === "23503" || code === "22P02") {
+    return { message: "Invalid record reference or identifier format.", status: 400 };
+  }
+
+  const sbCheck = validateSupabaseServerConfig();
+  if (!sbCheck.ok) {
     return {
-      message: dbCheck.reason || "Database configuration is missing or invalid.",
+      message: sbCheck.reason || "Supabase server configuration is missing or invalid.",
       status: 503,
     };
   }
 
   if (
-    name.startsWith("PrismaClient") ||
-    rawMessage.includes("schema.prisma") ||
-    rawMessage.includes("DATABASE_URL") ||
-    rawMessage.includes("prisma.")
+    rawMessage.includes("SUPABASE_SERVICE_ROLE_KEY") ||
+    rawMessage.includes("NEXT_PUBLIC_SUPABASE_URL") ||
+    rawMessage.includes("fetch failed")
   ) {
     return {
-      message: "Database service is temporarily unavailable. Check server database configuration.",
+      message: "Database service is temporarily unavailable. Check Supabase server configuration.",
       status: 503,
     };
   }
 
   return { message: fallback, status: 500 };
+}
+
+export function sanitizePostgrestSearch(raw: string): string {
+  return raw.replace(/[,()%*]/g, " ").trim();
 }
 
 /**
@@ -183,7 +189,7 @@ export function normalizeTradePayload(data: TradePayloadInput) {
   }
 
   return {
-    date: parsedDate,
+    date: parsedDate.toISOString(),
     session: parseOptionalString(data.session),
     market: parseOptionalString(data.market),
     pair,
@@ -224,9 +230,12 @@ export function normalizeTradePayload(data: TradePayloadInput) {
     stressLevel: parseOptionalInt(data.stressLevel),
     focusLevel: parseOptionalInt(data.focusLevel),
     lessonsLearned: parseOptionalString(data.lessonsLearned),
-    screenshots: data.screenshots !== undefined && data.screenshots !== null
-      ? serializeJsonField(data.screenshots, "[]")
-      : undefined,
+    ...(data.screenshots !== undefined
+      ? {
+          screenshots:
+            data.screenshots !== null ? serializeJsonField(data.screenshots, "[]") : null,
+        }
+      : {}),
     tags: parseOptionalString(data.tags),
     rating: parseOptionalInt(data.rating),
   };

@@ -17,7 +17,7 @@ import { format } from "date-fns";
 import { useMemo } from "react";
 import { useTheme } from "next-themes";
 import { useMounted } from "@/lib/hooks";
-import type { Trade } from "@prisma/client";
+import type { Trade } from "@/lib/types";
 
 export function DashboardCharts({ trades }: { trades: Trade[] }) {
   const { resolvedTheme } = useTheme();

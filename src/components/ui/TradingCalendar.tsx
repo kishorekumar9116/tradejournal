@@ -14,7 +14,7 @@ import {
 } from "date-fns";
 import { ChevronLeft, ChevronRight, ArrowUpRight, ArrowDownRight, Calendar } from "lucide-react";
 import Link from "next/link";
-import type { Trade } from "@prisma/client";
+import type { Trade } from "@/lib/types";
 import { formatCurrency } from "@/lib/trade-helpers";
 
 export function TradingCalendar({ trades }: { trades: Trade[] }) {

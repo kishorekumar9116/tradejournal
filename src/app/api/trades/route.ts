@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import crypto from "crypto";
+import { getSupabaseAdmin, normalizeTradeRow } from "@/lib/supabase/admin";
 import {
   getErrorMessage,
   getSafeApiError,
   normalizeTradePayload,
+  sanitizePostgrestSearch,
   TradePayloadInput,
 } from "@/lib/trade-helpers";
-import type { Prisma } from "@prisma/client";
+import type { Trade } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -18,37 +20,55 @@ export async function GET(req: Request) {
     const strategy = searchParams.get("strategy")?.trim();
     const session = searchParams.get("session")?.trim();
     const market = searchParams.get("market")?.trim();
+    const limitParam = searchParams.get("limit");
+    const offsetParam = searchParams.get("offset");
 
-    const where: Prisma.TradeWhereInput = {};
+    const supabase = getSupabaseAdmin();
+    let query = supabase
+      .from("Trade")
+      .select("*")
+      .order("date", { ascending: false });
 
     if (status && status !== "all") {
-      where.status = status;
+      query = query.eq("status", status);
     }
     if (strategy && strategy !== "all") {
-      where.strategy = strategy;
+      query = query.eq("strategy", strategy);
     }
     if (session && session !== "all") {
-      where.session = session;
+      query = query.eq("session", session);
     }
     if (market && market !== "all") {
-      where.market = market;
+      query = query.eq("market", market);
     }
     if (q) {
-      where.OR = [
-        { pair: { contains: q, mode: "insensitive" } },
-        { strategy: { contains: q, mode: "insensitive" } },
-        { session: { contains: q, mode: "insensitive" } },
-        { setupNotes: { contains: q, mode: "insensitive" } },
-        { tags: { contains: q, mode: "insensitive" } },
-        { broker: { contains: q, mode: "insensitive" } },
-      ];
+      const safeQ = sanitizePostgrestSearch(q);
+      if (safeQ) {
+        query = query.or(
+          [
+            `pair.ilike.%${safeQ}%`,
+            `strategy.ilike.%${safeQ}%`,
+            `session.ilike.%${safeQ}%`,
+            `setupNotes.ilike.%${safeQ}%`,
+            `tags.ilike.%${safeQ}%`,
+            `broker.ilike.%${safeQ}%`,
+          ].join(",")
+        );
+      }
     }
 
-    const trades = await prisma.trade.findMany({
-      where,
-      orderBy: { date: "desc" },
-    });
+    if (limitParam !== null) {
+      const limit = Math.max(1, Math.min(500, parseInt(limitParam, 10) || 50));
+      const offset = Math.max(0, parseInt(offsetParam || "0", 10) || 0);
+      query = query.range(offset, offset + limit - 1);
+    }
 
+    const { data, error } = await query;
+    if (error) {
+      throw error;
+    }
+
+    const trades = ((data || []) as Trade[]).map(normalizeTradeRow);
     return NextResponse.json({ success: true, trades });
   } catch (error: unknown) {
     console.error("Failed to fetch trades:", error);
@@ -73,11 +93,27 @@ export async function POST(req: Request) {
       );
     }
 
-    const trade = await prisma.trade.create({
-      data: normalized,
-    });
+    const nowIso = new Date().toISOString();
+    const supabase = getSupabaseAdmin();
+    const { data: trade, error } = await supabase
+      .from("Trade")
+      .insert({
+        id: crypto.randomUUID(),
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        ...normalized,
+      })
+      .select("*")
+      .single();
 
-    return NextResponse.json({ success: true, trade }, { status: 201 });
+    if (error || !trade) {
+      throw error || new Error("Failed to insert trade");
+    }
+
+    return NextResponse.json(
+      { success: true, trade: normalizeTradeRow(trade as Trade) },
+      { status: 201 }
+    );
   } catch (error: unknown) {
     console.error("Failed to save trade:", error);
     const safe = getSafeApiError(error, "Failed to save trade");

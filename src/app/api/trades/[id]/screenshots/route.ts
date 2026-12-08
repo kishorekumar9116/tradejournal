@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
 import {
-  uploadScreenshotFile,
   attachSignedUrlsToScreenshots,
+  getSupabaseAdmin,
   hasSupabaseAdminConfig,
+  normalizeScreenshotRow,
   ScreenshotStage,
-} from "@/lib/supabase-admin";
+  uploadScreenshotFile,
+} from "@/lib/supabase/admin";
 import { getSafeApiError } from "@/lib/trade-helpers";
+import type { TradeScreenshot } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -19,11 +21,19 @@ export async function GET(
 ) {
   try {
     const resolvedParams = await params;
-    const screenshots = await prisma.tradeScreenshot.findMany({
-      where: { tradeId: resolvedParams.id },
-      orderBy: { createdAt: "asc" },
-    });
+    const supabase = getSupabaseAdmin();
 
+    const { data, error } = await supabase
+      .from("TradeScreenshot")
+      .select("*")
+      .eq("tradeId", resolvedParams.id)
+      .order("createdAt", { ascending: true });
+
+    if (error) {
+      throw error;
+    }
+
+    const screenshots = ((data || []) as TradeScreenshot[]).map(normalizeScreenshotRow);
     const screenshotsWithUrls = hasSupabaseAdminConfig()
       ? await attachSignedUrlsToScreenshots(screenshots)
       : screenshots.map((s) => ({ ...s, signedUrl: null }));
@@ -32,15 +42,15 @@ export async function GET(
   } catch (error: unknown) {
     console.error("Failed to fetch trade screenshots:", error);
     const safe = getSafeApiError(error, "Failed to fetch screenshots");
-    return NextResponse.json({ success: false, error: safe.message }, { status: safe.status });
+    return NextResponse.json(
+      { success: false, error: safe.message },
+      { status: safe.status }
+    );
   }
 }
 
 /**
  * POST: Upload one or more screenshots for a trade
- * Accepts multipart/form-data with:
- * - "file": File (or multiple "file" entries)
- * - "stage": "ENTRY" | "DURING" | "EXIT"
  */
 export async function POST(
   req: Request,
@@ -49,11 +59,23 @@ export async function POST(
   try {
     const resolvedParams = await params;
     const tradeId = resolvedParams.id;
+    const supabase = getSupabaseAdmin();
 
-    const trade = await prisma.trade.findUnique({
-      where: { id: tradeId },
-      select: { id: true },
-    });
+    const { data: trade, error: lookupError } = await supabase
+      .from("Trade")
+      .select("id")
+      .eq("id", tradeId)
+      .maybeSingle();
+
+    if (lookupError) {
+      if (lookupError.code === "22P02") {
+        return NextResponse.json(
+          { success: false, error: "Trade not found" },
+          { status: 404 }
+        );
+      }
+      throw lookupError;
+    }
 
     if (!trade) {
       return NextResponse.json(
@@ -65,7 +87,9 @@ export async function POST(
     const formData = await req.formData();
     const stage = ((formData.get("stage") as string) || "ENTRY").toUpperCase() as ScreenshotStage;
 
-    const files = formData.getAll("file").filter((item): item is File => item instanceof File);
+    const files = formData
+      .getAll("file")
+      .filter((item): item is File => item instanceof File);
     if (files.length === 0) {
       return NextResponse.json(
         { success: false, error: "No image files provided." },
@@ -73,7 +97,7 @@ export async function POST(
       );
     }
 
-    const uploadedRecords = [];
+    const uploadedRecords: TradeScreenshot[] = [];
 
     for (const file of files) {
       const buffer = Buffer.from(await file.arrayBuffer());

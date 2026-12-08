@@ -1,16 +1,19 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
 import {
-  deleteTradeAndAllScreenshots,
   attachSignedUrlsToScreenshots,
+  deleteTradeAndAllScreenshots,
+  getSupabaseAdmin,
   hasSupabaseAdminConfig,
-} from "@/lib/supabase-admin";
+  normalizeScreenshotRow,
+  normalizeTradeRow,
+} from "@/lib/supabase/admin";
 import {
   getErrorMessage,
   getSafeApiError,
   normalizeTradePayload,
   TradePayloadInput,
 } from "@/lib/trade-helpers";
+import type { Trade, TradeScreenshot } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -20,28 +23,38 @@ export async function GET(
 ) {
   try {
     const resolvedParams = await params;
-    const trade = await prisma.trade.findUnique({
-      where: { id: resolvedParams.id },
-      include: {
-        tradeScreenshots: {
-          orderBy: { createdAt: "asc" },
-        },
-      },
-    });
+    const supabase = getSupabaseAdmin();
 
-    if (!trade) {
+    const { data, error } = await supabase
+      .from("Trade")
+      .select("*, tradeScreenshots:TradeScreenshot(*)")
+      .eq("id", resolvedParams.id)
+      .maybeSingle();
+
+    if (error) {
+      if (error.code === "22P02") {
+        return NextResponse.json({ error: "Trade not found" }, { status: 404 });
+      }
+      throw error;
+    }
+
+    if (!data) {
       return NextResponse.json({ error: "Trade not found" }, { status: 404 });
     }
 
-    let tradeScreenshots: Array<
-      (typeof trade.tradeScreenshots)[number] & { signedUrl?: string | null }
-    > = trade.tradeScreenshots || [];
+    const rawTrade = data as Trade & { tradeScreenshots?: TradeScreenshot[] };
+    let tradeScreenshots: TradeScreenshot[] = (rawTrade.tradeScreenshots || [])
+      .map(normalizeScreenshotRow)
+      .sort(
+        (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+      );
+
     if (hasSupabaseAdminConfig() && tradeScreenshots.length > 0) {
       tradeScreenshots = await attachSignedUrlsToScreenshots(tradeScreenshots);
     }
 
     return NextResponse.json({
-      ...trade,
+      ...normalizeTradeRow(rawTrade),
       tradeScreenshots,
     });
   } catch (error: unknown) {
@@ -57,11 +70,23 @@ export async function PUT(
 ) {
   try {
     const resolvedParams = await params;
+    const supabase = getSupabaseAdmin();
 
-    const existing = await prisma.trade.findUnique({
-      where: { id: resolvedParams.id },
-      select: { id: true },
-    });
+    const { data: existing, error: lookupError } = await supabase
+      .from("Trade")
+      .select("id")
+      .eq("id", resolvedParams.id)
+      .maybeSingle();
+
+    if (lookupError) {
+      if (lookupError.code === "22P02") {
+        return NextResponse.json(
+          { success: false, error: "Trade not found" },
+          { status: 404 }
+        );
+      }
+      throw lookupError;
+    }
 
     if (!existing) {
       return NextResponse.json(
@@ -81,25 +106,36 @@ export async function PUT(
       );
     }
 
-    const trade = await prisma.trade.update({
-      where: { id: resolvedParams.id },
-      data: normalized,
-      include: {
-        tradeScreenshots: {
-          orderBy: { createdAt: "asc" },
-        },
-      },
-    });
+    const { data: updated, error: updateError } = await supabase
+      .from("Trade")
+      .update({
+        ...normalized,
+        updatedAt: new Date().toISOString(),
+      })
+      .eq("id", resolvedParams.id)
+      .select("*, tradeScreenshots:TradeScreenshot(*)")
+      .single();
 
-    let tradeScreenshots: Array<
-      (typeof trade.tradeScreenshots)[number] & { signedUrl?: string | null }
-    > = trade.tradeScreenshots || [];
+    if (updateError || !updated) {
+      throw updateError || new Error("Failed to update trade");
+    }
+
+    const rawTrade = updated as Trade & { tradeScreenshots?: TradeScreenshot[] };
+    let tradeScreenshots: TradeScreenshot[] = (rawTrade.tradeScreenshots || [])
+      .map(normalizeScreenshotRow)
+      .sort(
+        (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+      );
+
     if (hasSupabaseAdminConfig() && tradeScreenshots.length > 0) {
       tradeScreenshots = await attachSignedUrlsToScreenshots(tradeScreenshots);
     }
 
     return NextResponse.json(
-      { success: true, trade: { ...trade, tradeScreenshots } },
+      {
+        success: true,
+        trade: { ...normalizeTradeRow(rawTrade), tradeScreenshots },
+      },
       { status: 200 }
     );
   } catch (error: unknown) {
@@ -118,10 +154,23 @@ export async function DELETE(
 ) {
   try {
     const resolvedParams = await params;
-    const existing = await prisma.trade.findUnique({
-      where: { id: resolvedParams.id },
-      select: { id: true },
-    });
+    const supabase = getSupabaseAdmin();
+
+    const { data: existing, error: lookupError } = await supabase
+      .from("Trade")
+      .select("id")
+      .eq("id", resolvedParams.id)
+      .maybeSingle();
+
+    if (lookupError) {
+      if (lookupError.code === "22P02") {
+        return NextResponse.json(
+          { success: false, error: "Trade not found" },
+          { status: 404 }
+        );
+      }
+      throw lookupError;
+    }
 
     if (!existing) {
       return NextResponse.json(
@@ -130,12 +179,7 @@ export async function DELETE(
       );
     }
 
-    if (hasSupabaseAdminConfig()) {
-      await deleteTradeAndAllScreenshots(resolvedParams.id);
-    } else {
-      await prisma.trade.delete({ where: { id: resolvedParams.id } });
-    }
-
+    await deleteTradeAndAllScreenshots(resolvedParams.id);
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (error: unknown) {
     console.error("Failed to delete trade:", error);

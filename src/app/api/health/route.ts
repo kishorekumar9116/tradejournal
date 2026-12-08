@@ -1,25 +1,34 @@
 import { NextResponse } from "next/server";
-import { prisma, validateDatabaseConfig } from "@/lib/prisma";
-import { hasSupabaseAdminConfig } from "@/lib/supabase-admin";
+import { getSupabaseAdmin } from "@/lib/supabase/admin";
+import { hasSupabaseAdminConfig, validateSupabaseServerConfig } from "@/lib/supabase/env";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const dbConfig = validateDatabaseConfig();
-  if (!dbConfig.ok) {
+  const config = validateSupabaseServerConfig();
+  if (!config.ok) {
     return NextResponse.json(
       {
         ok: false,
         database: "unconfigured",
         storageConfigured: hasSupabaseAdminConfig(),
-        error: dbConfig.reason,
+        error: config.reason,
       },
       { status: 503 }
     );
   }
 
   try {
-    await prisma.$queryRaw`SELECT 1`;
+    const supabase = getSupabaseAdmin();
+    const { error } = await supabase
+      .from("Trade")
+      .select("id", { head: true, count: "exact" })
+      .limit(1);
+
+    if (error) {
+      throw error;
+    }
+
     return NextResponse.json({
       ok: true,
       database: "connected",
@@ -32,7 +41,7 @@ export async function GET() {
         ok: false,
         database: "error",
         storageConfigured: hasSupabaseAdminConfig(),
-        error: "Unable to connect to PostgreSQL database.",
+        error: "Unable to connect to Supabase PostgreSQL.",
       },
       { status: 503 }
     );

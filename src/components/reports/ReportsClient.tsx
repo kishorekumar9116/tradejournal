@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Download, Printer, FileText, TrendingUp, Target, Activity, ShieldCheck } from "lucide-react";
 import { format } from "date-fns";
 import Link from "next/link";
-import type { Trade } from "@prisma/client";
+import type { Trade } from "@/lib/types";
 import { formatCurrency, formatRiskReward } from "@/lib/trade-helpers";
 
 interface ReportsClientProps {

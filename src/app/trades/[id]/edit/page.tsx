@@ -3,7 +3,7 @@ import { DatabaseErrorState } from "@/components/ui/DatabaseErrorState";
 import { notFound } from "next/navigation";
 import { TradeForm, TradeFormValues } from "@/components/trades/TradeForm";
 import { TradeScreenshotItem } from "@/components/trades/TradeScreenshotsView";
-import { attachSignedUrlsToScreenshots, hasSupabaseAdminConfig } from "@/lib/supabase-admin";
+import { attachSignedUrlsToScreenshots, hasSupabaseAdminConfig } from "@/lib/supabase/admin";
 import { formatLocalDateInput, formatLocalTimeInput } from "@/lib/trade-helpers";
 
 export const dynamic = "force-dynamic";

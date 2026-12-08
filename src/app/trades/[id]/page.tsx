@@ -21,7 +21,7 @@ import {
   TradeScreenshotItem,
 } from "@/components/trades/TradeScreenshotsView";
 import { DeleteTradeButton } from "@/components/trades/DeleteTradeButton";
-import { attachSignedUrlsToScreenshots, hasSupabaseAdminConfig } from "@/lib/supabase-admin";
+import { attachSignedUrlsToScreenshots, hasSupabaseAdminConfig } from "@/lib/supabase/admin";
 import { formatCurrency, formatRiskReward } from "@/lib/trade-helpers";
 
 export const dynamic = "force-dynamic";

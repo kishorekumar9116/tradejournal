@@ -4,14 +4,13 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "postinstall": "prisma generate",
-    "build": "prisma generate && next build",
+    "build": "next build",
     "start": "next start",
     "lint": "eslint"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.6.0",
-    "@prisma/client": "6.4.1",
+    "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.111.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -20,7 +19,6 @@
     "lucide-react": "^1.28.0",
     "next": "16.5.0",
     "next-themes": "^0.4.6",
-    "prisma": "6.4.1",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "react-hook-form": "^7.84.0",
@@ -41,10 +39,6 @@
     "typescript": "^5"
   },
   "allowScripts": {
-    "@prisma/client@6.4.1": true,
-    "@prisma/engines@6.4.1": true,
-    "esbuild@0.28.1": true,
-    "prisma@6.4.1": true,
     "unrs-resolver@1.12.2": true
   }
 }

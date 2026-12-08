@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
-import type { Trade } from "@prisma/client";
+import type { Trade } from "@/lib/types";
 
 type FilterType = "all" | "profit" | "loss" | "breakeven" | "pending";
 type SortType = "date-desc" | "date-asc" | "profit-desc" | "profit-asc";

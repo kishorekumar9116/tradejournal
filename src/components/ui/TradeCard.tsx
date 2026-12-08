@@ -5,7 +5,7 @@ import { ArrowUpRight, ArrowDownRight, Target, Activity } from "lucide-react";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import type { Trade } from "@prisma/client";
+import type { Trade } from "@/lib/types";
 import { formatCurrency, formatRiskReward } from "@/lib/trade-helpers";
 
 interface TradeCardProps {

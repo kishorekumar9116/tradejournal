@@ -1,24 +1,28 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import crypto from "crypto";
+import {
+  getSupabaseAdmin,
+  normalizeGoalRow,
+  normalizeUtcTimestamp,
+} from "@/lib/supabase/admin";
 import { getSafeApiError } from "@/lib/trade-helpers";
+import type { Goal, Trade } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const [goals, trades] = await Promise.all([
-      prisma.goal.findMany({
-        orderBy: { createdAt: "desc" },
-      }),
-      prisma.trade.findMany({
-        select: {
-          id: true,
-          date: true,
-          profit: true,
-          status: true,
-        },
-      }),
+    const supabase = getSupabaseAdmin();
+    const [goalsRes, tradesRes] = await Promise.all([
+      supabase.from("Goal").select("*").order("createdAt", { ascending: false }),
+      supabase.from("Trade").select("id, date, profit, status"),
     ]);
+
+    if (goalsRes.error) throw goalsRes.error;
+    if (tradesRes.error) throw tradesRes.error;
+
+    const goals = ((goalsRes.data || []) as Goal[]).map(normalizeGoalRow);
+    const trades = (tradesRes.data || []) as Pick<Trade, "id" | "date" | "profit" | "status">[];
 
     const now = new Date();
 
@@ -28,7 +32,7 @@ export async function GET() {
       const isDateCrossed = now.getTime() > end.getTime();
 
       const tradesInPeriod = trades.filter((t) => {
-        const tradeDate = new Date(t.date);
+        const tradeDate = new Date(normalizeUtcTimestamp(t.date));
         return tradeDate >= start && tradeDate <= end;
       });
 
@@ -46,7 +50,10 @@ export async function GET() {
 
       const diffTime = now.getTime() - start.getTime();
       const daysPassed = Math.max(0, Math.floor(diffTime / (1000 * 60 * 60 * 24)));
-      const daysLeft = Math.max(0, Math.ceil((end.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
+      const daysLeft = Math.max(
+        0,
+        Math.ceil((end.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
+      );
 
       return {
         ...goal,
@@ -99,27 +106,38 @@ export async function POST(request: Request) {
     }
 
     if (Number.isNaN(startDate.getTime())) {
-      return NextResponse.json(
-        { error: "Start date is invalid." },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Start date is invalid." }, { status: 400 });
     }
 
-    await prisma.goal.updateMany({
-      where: { isActive: true },
-      data: { isActive: false },
-    });
+    const nowIso = new Date().toISOString();
+    const supabase = getSupabaseAdmin();
 
-    const newGoal = await prisma.goal.create({
-      data: {
+    const { error: deactivateError } = await supabase
+      .from("Goal")
+      .update({ isActive: false, updatedAt: nowIso })
+      .eq("isActive", true);
+
+    if (deactivateError) throw deactivateError;
+
+    const { data: newGoal, error: insertError } = await supabase
+      .from("Goal")
+      .insert({
+        id: crypto.randomUUID(),
+        createdAt: nowIso,
+        updatedAt: nowIso,
         targetProfit,
         days,
-        startDate,
+        startDate: startDate.toISOString(),
         isActive: true,
-      },
-    });
+      })
+      .select("*")
+      .single();
 
-    return NextResponse.json(newGoal, { status: 201 });
+    if (insertError || !newGoal) {
+      throw insertError || new Error("Failed to insert goal");
+    }
+
+    return NextResponse.json(normalizeGoalRow(newGoal as Goal), { status: 201 });
   } catch (error: unknown) {
     console.error("Failed to create goal:", error);
     const safe = getSafeApiError(error, "Failed to create goal");
@@ -134,19 +152,46 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "Goal ID is required" }, { status: 400 });
     }
 
-    if (body.isActive) {
-      await prisma.goal.updateMany({
-        where: { isActive: true },
-        data: { isActive: false },
-      });
+    const nowIso = new Date().toISOString();
+    const supabase = getSupabaseAdmin();
+
+    const { data: existing, error: lookupError } = await supabase
+      .from("Goal")
+      .select("id")
+      .eq("id", body.id)
+      .maybeSingle();
+
+    if (lookupError) {
+      if (lookupError.code === "22P02") {
+        return NextResponse.json({ error: "Requested record was not found." }, { status: 404 });
+      }
+      throw lookupError;
     }
 
-    const updated = await prisma.goal.update({
-      where: { id: body.id },
-      data: { isActive: Boolean(body.isActive) },
-    });
+    if (!existing) {
+      return NextResponse.json({ error: "Requested record was not found." }, { status: 404 });
+    }
 
-    return NextResponse.json(updated);
+    if (body.isActive) {
+      const { error: deactivateError } = await supabase
+        .from("Goal")
+        .update({ isActive: false, updatedAt: nowIso })
+        .eq("isActive", true);
+      if (deactivateError) throw deactivateError;
+    }
+
+    const { data: updated, error: updateError } = await supabase
+      .from("Goal")
+      .update({ isActive: Boolean(body.isActive), updatedAt: nowIso })
+      .eq("id", body.id)
+      .select("*")
+      .single();
+
+    if (updateError || !updated) {
+      throw updateError || new Error("Failed to update goal");
+    }
+
+    return NextResponse.json(normalizeGoalRow(updated as Goal));
   } catch (error: unknown) {
     console.error("Failed to update goal:", error);
     const safe = getSafeApiError(error, "Failed to update goal");
@@ -161,7 +206,26 @@ export async function DELETE(request: Request) {
     if (!id) {
       return NextResponse.json({ error: "Goal ID is required" }, { status: 400 });
     }
-    await prisma.goal.delete({ where: { id } });
+
+    const supabase = getSupabaseAdmin();
+    const { data: deleted, error } = await supabase
+      .from("Goal")
+      .delete()
+      .eq("id", id)
+      .select("id")
+      .maybeSingle();
+
+    if (error) {
+      if (error.code === "22P02") {
+        return NextResponse.json({ error: "Requested record was not found." }, { status: 404 });
+      }
+      throw error;
+    }
+
+    if (!deleted) {
+      return NextResponse.json({ error: "Requested record was not found." }, { status: 404 });
+    }
+
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
     console.error("Failed to delete goal:", error);
